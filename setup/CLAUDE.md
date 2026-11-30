@@ -1,6 +1,6 @@
 ## Stack and preferences
 
-- Main stacks: Kotlin (Ktor, Gradle Kotlin DSL, MongoDB coroutine driver), Python (FastAPI, Motor/PyMongo, discord.py, async-first), React + Tailwind + shadcn/ui, sometimes Rust. Databases: MongoDB by default, propose another one only when it fits the project better.
+- Main stacks: Kotlin (Ktor, Gradle Kotlin DSL, MongoDB coroutine driver), Python (FastAPI, PyMongo, discord.py, async-first), React + Tailwind + shadcn/ui, sometimes Rust. Databases: MongoDB by default, propose another one only when it fits the project better.
 - Infra: Docker + Compose, self-hosted via Dokploy on a VPS (Traefik, Cloudflare DNS). Dokploy adds the Traefik labels when a domain is configured, so do not add basic Traefik labels to compose files.
 - Secrets: OpenBao is the secret manager. Configuration goes through `.env` variables with minimal hardcoding. Never read, print or commit real `.env*` files; `.env.example` is fine.
 - Machines: Windows 11 (main), macOS, and a Linux Paseo container on the VPS. Prefer cross-platform commands and Node scripts over shell-specific ones.
@@ -22,7 +22,7 @@
 
 <!-- claude-only -->
 - Work in the main session by default. Use plan mode for non-trivial changes and run `/verify` before you claim done.
-- Subagents (Agent tool): only `Explore` with `model: haiku` for a broad search, or `security-reviewer` with `model: opus` for auth, secrets or exposed infra. Do not use `general-purpose` or other agent types unless I ask.
+- Subagents (Agent tool): only `Explore` with `model: haiku` for a broad search, or `security-reviewer` with `model: opus` for auth, secrets or exposed infra. Use `web-fetch` to read a web page when the session has no `WebFetch` tool. Do not use `general-purpose` or other agent types unless I ask.
 
 ### Routing (Claude quota is the bottleneck)
 
