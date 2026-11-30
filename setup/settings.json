@@ -264,7 +264,9 @@
       "Bash(gh repo delete *)",
       "PowerShell(gh repo delete *)",
       "Bash(gh api * DELETE*)",
-      "PowerShell(gh api * DELETE*)"
+      "PowerShell(gh api * DELETE*)",
+      "Read(~/.claude.json)",
+      "Read(//**/.mcp.json)"
     ],
     "ask": [
       "Bash(git push *)",

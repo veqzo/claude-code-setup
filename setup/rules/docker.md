@@ -26,7 +26,7 @@ paths:
 - Persist data with named volumes; document what is deleted by `down -v`.
 - `healthcheck:` plus `depends_on: condition: service_healthy` for startup order; `restart: unless-stopped` for services.
 - Set resource limits (`mem_limit`, `cpus` or `deploy.resources`) for production services; `read_only: true`, `cap_drop: [ALL]` and `security_opt: [no-new-privileges:true]` where the app allows it. Avoid `privileged: true` and mounting `/var/run/docker.sock`.
-- Use `docker compose config` to validate and view the merged result.
+- Validate with `docker compose config -q`. Without `-q`, the command prints the interpolated `.env` values.
 
 ## Dokploy and Traefik
 

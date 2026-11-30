@@ -19,5 +19,5 @@ The user called `/ship`. This call is the approval to push the **current feature
 3. Stage only the files that belong to this task. Group unrelated changes into separate commits.
 4. Commit with `git commit -m "<type>: <description>" -m "<why>"`. Types: feat, fix, refactor, docs, test, chore, perf, ci.
 5. Push with an explicit remote and branch: `git push -u origin <branch>`.
-6. If the user passed `pr` as an argument, open a PR with `gh pr create --fill` against the default branch. Otherwise do not create a PR.
-7. Report in three lines or fewer: commits, branch, push result (and the PR URL).
+6. If the user passed `pr` as an argument, write a title and a body that summarizes `git diff <base>...HEAD`, with a test-plan checklist. Show them with the repo and branch. Create the PR against the default branch only after the user approves. Without `pr`, do not create a PR.
+7. Report only the commits, the branch and the push result (and the PR URL).

@@ -9,9 +9,9 @@ Write the current task state to `.claude/checkpoint.md` in the repo root. A new 
 
 1. Make sure the file stays local. If `.git/info/exclude` does not contain `.claude/checkpoint.md`, append that line. Never add it to a tracked `.gitignore`.
 2. Collect facts with small commands: `git branch --show-current`, `git status --short`, `git log --oneline -5`.
-3. Overwrite `.claude/checkpoint.md` with the template below. Keep it under 60 lines. Write facts, not a story.
+3. Overwrite `.claude/checkpoint.md` with the template below. Include only the facts that the next session needs to continue, not a story.
 4. Never write secrets, tokens, `.env` values or raw logs into the file.
-5. Tell the user in one or two lines that the checkpoint is saved and that they can run `/clear` now.
+5. Confirm to the user that the checkpoint is saved and that they can run `/clear` now.
 
 ## Template
 
