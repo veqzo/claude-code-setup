@@ -75,10 +75,10 @@ function sourceRules(source = SOURCE) {
   })
 }
 
-function rulesTable(claude, source = SOURCE) {
+function rulesTable(configDir, source = SOURCE) {
   const rows = sourceRules(source).map(({ name, globs }) => {
     const scope = globs ? globs.map((glob) => `\`${glob.replaceAll('|', '\\|')}\``).join(', ') : 'Every task'
-    return `| ${scope} | \`${path.join(claude, 'rules', name).split(path.sep).join('/')}\` |`
+    return `| ${scope} | \`${path.join(configDir, 'rules', name).split(path.sep).join('/')}\` |`
   })
   return [
     '## Rules',
@@ -91,7 +91,7 @@ function rulesTable(claude, source = SOURCE) {
   ].join('\n')
 }
 
-function globalRules(provider, claude, source = SOURCE) {
+function globalRules(provider, configDir, source = SOURCE) {
   const shared = forProvider(read(path.join(source, 'CLAUDE.md')), provider)
     .replace(/^- Stack detail lives in path-scoped rules.*\n/m, '')
     .trim()
@@ -99,7 +99,7 @@ function globalRules(provider, claude, source = SOURCE) {
   const extra = fs.existsSync(extraFile) ? read(extraFile).trim() : ''
   // agy lists its topic rules natively (see agyRules), so its file puts the
   // implementer contract first and has no rules table.
-  const parts = provider === 'agy' ? [extra, shared] : [shared, rulesTable(claude, source), extra]
+  const parts = provider === 'agy' ? [extra, shared] : [shared, rulesTable(configDir, source), extra]
   return [`<!-- ${MARKER} -->`, ...parts].filter(Boolean).join('\n\n') + '\n'
 }
 
@@ -154,8 +154,8 @@ function checkAgySizes(files, warn) {
   }
 }
 
-function command(provider, claude, script) {
-  const file = path.join(claude, 'scripts', 'hooks', script).split(path.sep).join('/')
+function command(provider, configDir, script) {
+  const file = path.join(configDir, 'scripts', 'hooks', script).split(path.sep).join('/')
   const node = process.execPath.split(path.sep).join('/')
   const quote = (value) => `'${value.replaceAll("'", WINDOWS ? "''" : "'\\''")}'`
   if (provider === 'agy' && WINDOWS) {
@@ -187,10 +187,10 @@ function command(provider, claude, script) {
 
 const json = (value) => JSON.stringify(value, null, 2) + '\n'
 
-function hooks(provider, claude) {
+function hooks(provider, configDir) {
   const generated = {}
   for (const { event, script, timeout, tool } of manifest) {
-    const handler = { type: 'command', command: command(provider, claude, script), timeout }
+    const handler = { type: 'command', command: command(provider, configDir, script), timeout }
     const matcher = MATCHERS[provider][tool]
     const entry = provider === 'agy' && !matcher ? handler : { ...(matcher && { matcher }), hooks: [handler] }
     generated[event] ??= []
@@ -283,10 +283,10 @@ function userOnly(skillDir) {
 function planSync(home, only, warn = () => {}) {
   const envSource = process.env.AGENT_SOURCE_DIR
   const source = envSource ? path.resolve(envSource) : SOURCE
-  const claude = envSource ? source : path.join(home, '.claude')
+  const configDir = envSource ? source : path.join(home, '.claude')
   const legacyClaude = path.join(home, '.claude')
   const sourceSkills = path.join(source, 'skills')
-  const claudeSkills = path.join(claude, 'skills')
+  const configSkills = path.join(configDir, 'skills')
   const skillNames = list(sourceSkills)
   const changes = []
   function file(target, content) {
@@ -307,8 +307,8 @@ function planSync(home, only, warn = () => {}) {
       path.join(legacyClaude, 'AGENTS.md'),
     ]) checkParents(home, target)
     checkLegacyHooks(path.join(codex, 'hooks.json'), 'codex')
-    file(path.join(codex, 'AGENTS.md'), globalRules('codex', claude, source))
-    file(path.join(codex, 'hooks.json'), hooks('codex', claude))
+    file(path.join(codex, 'AGENTS.md'), globalRules('codex', configDir, source))
+    file(path.join(codex, 'hooks.json'), hooks('codex', configDir))
     const agents = codexAgents(source)
     for (const [name, content] of agents) file(path.join(codex, 'agents', `${name}.toml`), content)
     for (const name of list(path.join(codex, 'agents')).filter((name) => name.endsWith('.toml'))) {
@@ -324,7 +324,7 @@ function planSync(home, only, warn = () => {}) {
       !userOnly(path.join(sourceSkills, name))))
     for (const name of skills) {
       const target = path.join(codexSkills, name)
-      const link = path.join(claudeSkills, name)
+      const link = path.join(configSkills, name)
       const info = stat(target)
       const old = linkTarget(target, info)
       if (!old || !samePath(old, link)) changes.push({ target, link, backup: Boolean(info) })
@@ -333,7 +333,7 @@ function planSync(home, only, warn = () => {}) {
       if (skills.has(name) || /^paseo/i.test(name)) continue
       const target = path.join(codexSkills, name)
       const link = linkTarget(target, stat(target))
-      const expected = path.join(claudeSkills, name)
+      const expected = path.join(configSkills, name)
       if (link && samePath(link, expected) &&
           (!stat(path.join(sourceSkills, name, 'SKILL.md')) || userOnly(path.join(sourceSkills, name)))) retire(target)
     }
@@ -347,7 +347,7 @@ function planSync(home, only, warn = () => {}) {
     const agyRulesDir = path.join(agy, 'rules')
     checkParents(home, path.join(agyRulesDir, 'entry'))
     checkLegacyHooks(path.join(agy, 'hooks.json'), 'agy')
-    const agents = globalRules('agy', claude, source)
+    const agents = globalRules('agy', configDir, source)
     const rules = agyRules(source)
     checkAgySizes([['AGENTS.md', agents], ...[...rules].map(([name, content]) => [`rules/${name}`, content])], warn)
     file(path.join(agy, 'AGENTS.md'), agents)
@@ -356,7 +356,7 @@ function planSync(home, only, warn = () => {}) {
       const target = path.join(agyRulesDir, name)
       if (stat(target)?.isFile() && managed(read(target))) retire(target)
     }
-    file(path.join(agy, 'hooks.json'), hooks('agy', claude))
+    file(path.join(agy, 'hooks.json'), hooks('agy', configDir))
     // agy owns this file (sign-in folders, trusted workspaces), so only the
     // model key is set. A wrong default made agy use the Claude and GPT pool.
     const agySettings = path.join(home, '.gemini', 'antigravity-cli', 'settings.json')
@@ -376,7 +376,7 @@ function planSync(home, only, warn = () => {}) {
     file(path.join(agy, 'skills.json'), json({
       $comment: MARKER,
       entries: [{
-        path: claudeSkills.split(path.sep).join('/'),
+        path: configSkills.split(path.sep).join('/'),
         exclude: skillNames.filter((name) =>
           AGY_SKILL_EXCLUDE.test(name) || AGY_SKIPPED_SKILLS.has(name)),
       }],

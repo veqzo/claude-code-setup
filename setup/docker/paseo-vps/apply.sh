@@ -48,14 +48,19 @@ in_container git -C "$cfg" pull --ff-only --autostash
 echo "[agents] Antigravity rules, hooks and skills"
 in_container node "$cfg/scripts/agents/sync-agents.js" --only agy
 
-echo "[paseo] checking the config"
-if check="$(in_container node "$cfg/scripts/paseo/build-config.js" --host vps --check 2>&1)"; then
+# The one-off write container below does not get the container environment,
+# so read the preset here and pass it to both runs.
+preset="$(in_container printenv PASEO_CONFIG_PRESET || true)"
+preset="${preset:-both}"
+
+echo "[paseo] checking the config (preset $preset)"
+if check="$(in_container node "$cfg/scripts/paseo/build-config.js" --host vps --preset "$preset" --check 2>&1)"; then
   echo "$check"
   echo "Done. The Paseo config is up to date."
   exit 0
 fi
 echo "$check"
-if [[ "$check" != *"Changed keys"* ]]; then
+if [[ "$check" != *"Changed keys"* && "$check" != *"Changed agent-policy keys"* ]]; then
   echo "build-config.js --check failed. Nothing written." >&2
   exit 1
 fi
@@ -73,7 +78,7 @@ docker stop "$container" >/dev/null
 # Start the container again even when the write fails.
 trap 'docker start "$container" >/dev/null || echo "Start failed. Run: docker start $container" >&2' EXIT
 docker run --rm --network none --user paseo --entrypoint node --volumes-from "$container" "$image" \
-  "$cfg/scripts/paseo/build-config.js" --host vps
+  "$cfg/scripts/paseo/build-config.js" --host vps --preset "$preset"
 trap - EXIT
 docker start "$container" >/dev/null
 

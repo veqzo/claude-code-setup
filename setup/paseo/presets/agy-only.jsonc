@@ -6,97 +6,20 @@
     "agentProfiles": [
       {
         "id": "planner",
-        "name": "planner",
-        "icon": "compass",
         "provider": "antigravity",
         "model": "gemini-pro-orchestrator-neon",
-        "modeId": "plan",
-        "notes": "Plans a change and writes the implementer brief. Reads code, edits nothing."
-      },
-      {
-        "id": "implementer",
-        "name": "implementer",
-        "icon": "hammer",
-        "provider": "antigravity",
-        "model": "gemini-4-hydrogen",
-        "modeId": "auto",
-        "thinkingOptionId": "medium",
-        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
-        "notes": "Implements a brief with tests and commits in its worktree. Pushes its branch and opens a PR with user approval."
-      },
-      {
-        "id": "implementer-fast",
-        "name": "implementer-fast",
-        "icon": "wrench",
-        "provider": "antigravity",
-        "model": "gemini-4-hydrogen",
-        "modeId": "auto",
-        "thinkingOptionId": "low",
-        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
-        "notes": "Small, well-defined tasks (one or two files, clear test). Same rules as implementer."
-      },
-      {
-        "id": "implementer-hard",
-        "name": "implementer-hard",
-        "icon": "layers",
-        "provider": "antigravity",
-        "model": "gemini-pro-orchestrator-neon",
-        "modeId": "auto",
-        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
-        "notes": "Large or cross-cutting tasks. Same rules as implementer."
-      },
-      {
-        "id": "orchestrator",
-        "name": "orchestrator",
-        "icon": "network",
-        "provider": "antigravity",
-        "model": "gemini-pro-orchestrator-neon",
-        "modeId": "default",
-        "notes": "Main-session role. Plans, writes tickets, starts workers and reviews. Same GitHub approval rules."
-      },
-      {
-        "id": "explorer",
-        "name": "explorer",
-        "icon": "search",
-        "provider": "antigravity",
-        "model": "gemini-4-hydrogen",
-        "modeId": "auto",
-        "thinkingOptionId": "low",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
-        "notes": "Broad search and exploration of a repo or upstream source. Read-only in its own worktree; archive the workspace after reading."
+        "thinkingOptionId": null
       },
       {
         "id": "implementer-claude",
-        "name": "implementer-claude",
-        "icon": "feather",
         "provider": "antigravity",
         "model": "gemini-4-hydrogen",
-        "modeId": "auto",
-        "thinkingOptionId": "medium",
-        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
-        "notes": "Antigravity alias for implementer-claude in agy-only mode. Same rules as implementer."
-      },
-      {
-        "id": "reviewer",
-        "name": "reviewer",
-        "icon": "eye",
-        "provider": "antigravity",
-        "model": "gemini-4-neon",
-        "modeId": "auto",
-        "thinkingOptionId": "medium",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
-        "notes": "Independent review of a diff: correctness, missing tests, unnecessary complexity. Read-only in its own worktree; archive after reading."
+        "modeId": "auto"
       },
       {
         "id": "reviewer-claude",
-        "name": "reviewer-claude",
-        "icon": "shield",
         "provider": "antigravity",
-        "model": "gemini-4-neon",
-        "modeId": "auto",
-        "thinkingOptionId": "medium",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
-        "notes": "Antigravity alias for reviewer-claude in agy-only mode. Read-only in its own worktree; archive after reading."
+        "model": "gemini-4-neon"
       }
     ]
   },

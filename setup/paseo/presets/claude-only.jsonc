@@ -5,99 +5,38 @@
   "daemon": {
     "agentProfiles": [
       {
-        "id": "planner",
-        "name": "planner",
-        "icon": "compass",
-        "provider": "claude",
-        "model": "claude-opus-5-5",
-        "modeId": "plan",
-        "thinkingOptionId": "high",
-        "notes": "Plans a change and writes the implementer brief. Reads code, edits nothing."
-      },
-      {
         "id": "implementer",
-        "name": "implementer",
-        "icon": "hammer",
         "provider": "claude",
         "model": "claude-sonnet-5-5",
-        "modeId": "acceptEdits",
-        "thinkingOptionId": "medium",
-        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
-        "notes": "Implements a brief with tests and commits in its worktree. Pushes its branch and opens a PR with user approval."
+        "modeId": "acceptEdits"
       },
       {
         "id": "implementer-fast",
-        "name": "implementer-fast",
-        "icon": "wrench",
         "provider": "claude",
         "model": "claude-haiku-5-5",
-        "modeId": "acceptEdits",
-        "thinkingOptionId": "low",
-        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
-        "notes": "Small, well-defined tasks (one or two files, clear test). Same rules as implementer."
+        "modeId": "acceptEdits"
       },
       {
         "id": "implementer-hard",
-        "name": "implementer-hard",
-        "icon": "layers",
         "provider": "claude",
         "model": "claude-opus-5-5",
         "modeId": "acceptEdits",
-        "thinkingOptionId": "high",
-        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
-        "notes": "Large or cross-cutting tasks. Same rules as implementer."
+        "thinkingOptionId": "high"
       },
       {
         "id": "orchestrator",
-        "name": "orchestrator",
-        "icon": "network",
         "provider": "claude",
-        "model": "claude-opus-5-5",
-        "modeId": "default",
-        "notes": "Main-session role. Plans, writes tickets, starts workers and reviews. Same GitHub approval rules."
+        "model": "claude-opus-5-5"
       },
       {
         "id": "explorer",
-        "name": "explorer",
-        "icon": "search",
         "provider": "claude",
-        "model": "claude-haiku-5-5",
-        "modeId": "auto",
-        "thinkingOptionId": "low",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
-        "notes": "Broad search and exploration of a repo or upstream source. Read-only in its own worktree; archive the workspace after reading."
-      },
-      {
-        "id": "implementer-claude",
-        "name": "implementer-claude",
-        "icon": "feather",
-        "provider": "claude",
-        "model": "claude-sonnet-5-5",
-        "modeId": "acceptEdits",
-        "thinkingOptionId": "medium",
-        "notes": "Claude implementer profile. Same rules as implementer."
+        "model": "claude-haiku-5-5"
       },
       {
         "id": "reviewer",
-        "name": "reviewer",
-        "icon": "eye",
         "provider": "claude",
-        "model": "claude-sonnet-5-5",
-        "modeId": "auto",
-        "thinkingOptionId": "medium",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
-        "notes": "Independent review of a diff: correctness, missing tests, unnecessary complexity. Read-only in its own worktree; archive after reading."
-      },
-      {
-        "id": "reviewer-claude",
-        "name": "reviewer-claude",
-        "icon": "shield",
-        "provider": "claude",
-        "model": "claude-sonnet-5-5",
-        "modeId": "auto",
-        "thinkingOptionId": "medium",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
-        "notes": "Independent review of important diffs. Same checks as reviewer. Read-only in its own worktree; archive after reading."
+        "model": "claude-sonnet-5-5"
       }
     ]
   },

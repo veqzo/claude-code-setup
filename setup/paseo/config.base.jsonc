@@ -164,10 +164,15 @@
 
   "agents": {
     "providers": {
+      // Both main providers are on here. The one-provider presets turn one off.
+      // The explicit true resets a provider that an earlier preset turned off.
+      "claude": { "enabled": true },
+
       // One Antigravity provider for the host's single Google account. The user's
       // home directory holds the sign-in and conversations. Force file storage
       // so tokens do not depend on a desktop keyring.
       "antigravity": {
+        "enabled": true,
         "env": {
           "ANTIGRAVITY_HOME": null,
           "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1",

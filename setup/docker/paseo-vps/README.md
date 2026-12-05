@@ -21,6 +21,8 @@ The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripg
 
 ## Build arguments
 
+Set `PASEO_CONFIG_PRESET` (`both`, `claude-only` or `agy-only`, default `both`) in the environment tab. `compose.yaml` passes it into the container, and `apply.sh` reads it from there for the check and the write.
+
 `INSTALL_CLAUDE` and `INSTALL_AGY` both default to `true`. Set one to `false` to skip installing the unused CLI and match your Paseo preset. With Dokploy, set them in the environment tab; `compose.yaml` passes them to the build. For a manual build:
 
 | Preset | `INSTALL_CLAUDE` | `INSTALL_AGY` | Build command |
@@ -43,7 +45,7 @@ The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripg
    ```
    docker stop paseo
    docker run --rm --network none --user paseo --entrypoint node --volumes-from paseo paseo-vps:local \
-     /home/paseo/.claude/scripts/paseo/build-config.js --host vps
+     /home/paseo/.claude/scripts/paseo/build-config.js --host vps --preset "${PASEO_CONFIG_PRESET:-both}"
    docker start paseo
    ```
 6. Sign in (each command prints a URL; open it on any device and paste the code back):
