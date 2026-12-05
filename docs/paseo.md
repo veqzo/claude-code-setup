@@ -1,209 +1,224 @@
-# Paseo with Claude Code and the Antigravity CLI
+# 🛰️ Paseo with Claude Code and the Antigravity CLI
 
-This is how I run several coding agents from one place. [Paseo](https://paseo.sh) runs as a host on my Windows PC and in a Docker container on a VPS. Paseo Desktop on the Mac, the iPhone and the iPad connect to both hosts through Paseo's end-to-end encrypted relay. Claude Code plans and reviews. Gemini, through the Antigravity CLI (`agy`), implements the plan in a git worktree. I choose the Google account per host by hand. When one provider reaches its cap, the other one can take **new** agents.
+> [!NOTE]
+> Part of [claude-code-setup](../README.md). This page sets up the hosts and agents. The workflow that runs on them is in [workflow.md](workflow.md).
 
-```text
-Paseo Desktop / iPhone / iPad
-            │ end-to-end encrypted Paseo relay
-            ├── Windows PC → local repo + worktrees → Claude Code and agy
-            └── VPS        → /workspace + worktrees → Claude Code and agy
-                                     │
-                            GitHub through gh, every push approved
+[Paseo](https://paseo.sh) runs coding agents on a host and lets me control them from any device. I run two hosts: the Windows PC and a Docker container on a VPS. A MacBook config exists too. Paseo Desktop on the Mac, the iPhone and the iPad connects to the hosts through Paseo's end-to-end encrypted relay.
+
+```mermaid
+flowchart LR
+    C["Paseo clients<br/>Mac · iPhone · iPad"] -->|"encrypted relay"| PC["Windows PC host"]
+    C -->|"encrypted relay"| VPS["VPS host<br/>Docker, Dokploy"]
+    PC --> A1["Claude Code + agy<br/>one worktree per agent"]
+    VPS --> A2["Claude Code + agy<br/>one worktree per agent"]
+    A1 -->|"gh, each push approved"| GH[("GitHub Issues<br/>and branches")]
+    A2 -->|"gh, each push approved"| GH
 ```
 
-All files for this live under [`setup/`](../setup/) with the same paths they have in `~/.claude`. The scripts expect `~/.claude` to be a git checkout of **your own private** config repo (see the optional sync in [INSTALL.md](../INSTALL.md)). Copy the Paseo parts into that repo first, then follow the steps below. Placeholders: `<owner>/<config-repo>` is your private config repo, `<app>` is the Dokploy app folder.
+All files live under [`setup/`](../setup/) with the same paths they have in `~/.claude`. The scripts expect `~/.claude` to be a git checkout of **your own private** config repo (see the optional sync in [INSTALL.md](../INSTALL.md)). Placeholders: `<owner>/<config-repo>` is that repo, `<app>` is the Dokploy app folder.
 
-| Path in this repo | What it is |
+| Path | What it is |
 | --- | --- |
 | [`setup/paseo/`](../setup/paseo/) | Commented JSONC sources for `~/.paseo/config.json`: base config, one overlay per host, the pinned schema |
-| [`setup/paseo/plugins/quota-guard/`](../setup/paseo/plugins/quota-guard/) | Paseo plugin: Google account per host, caps, fallback, ntfy alerts |
+| [`setup/paseo/plugins/quota-guard/`](../setup/paseo/plugins/quota-guard/README.md) | Paseo plugin: caps, role-based fallback, worker guard, read-only approvals, ticket handoff, ntfy alerts |
 | [`setup/paseo/plugins/github-repo-access/`](../setup/paseo/plugins/github-repo-access/) | Paseo plugin: checks if the VPS token can read a repo |
 | [`setup/scripts/paseo/build-config.js`](../setup/scripts/paseo/build-config.js) | Builds and validates `~/.paseo/config.json` from the JSONC sources |
-| [`setup/scripts/setup/apply.js`](../setup/scripts/setup/apply.js) | One command per PC: pull `~/.claude`, sync agents, rebuild the Paseo config |
-| [`setup/scripts/setup/agy-homes.js`](../setup/scripts/setup/agy-homes.js) | Creates a separate HOME for the second Google account |
-| [`setup/scripts/agents/`](../setup/scripts/agents/) | `sync-agents.js`: turns `~/.claude` into Codex and agy config, plus the agy implementer contract |
-| [`setup/docker/paseo-vps/`](../setup/docker/paseo-vps/) | Dockerfile, compose file, bootstrap and apply scripts for the VPS host |
+| [`setup/scripts/setup/apply.js`](../setup/scripts/setup/apply.js) | One command per machine: pull `~/.claude`, sync the agents, rebuild the Paseo config |
+| [`setup/scripts/agents/`](../setup/scripts/agents/) | `sync-agents.js` and the agy worker contract |
+| [`setup/docker/paseo-vps/`](../setup/docker/paseo-vps/README.md) | Dockerfile, compose file, bootstrap and apply scripts for the VPS host |
 
 ## Accounts and cost
 
-- **Claude:** sign in on both hosts with the same Claude Pro subscription. Both hosts share its usage limit. Leave **Extra usage** off if you do not want extra cost. Do not use an API key.
-- **Antigravity:** each host uses the sign-in of the official CLI. Leave paid credits and pay-as-you-go off. I have two Google AI subscriptions, and their limits are independent.
-- **Codex** is in the setup as a temporary third provider. To remove it, set `agents.providers.codex.enabled` to `false` in [`config.base.jsonc`](../setup/paseo/config.base.jsonc) and remove the Codex part of `sync-agents.js`.
+- **Claude:** sign in on every host with the same Claude subscription. All hosts share its usage limit. Leave extra usage off if you do not want extra cost. Do not use an API key.
+- **Antigravity:** each host uses **one** Google account, signed in through the official Antigravity CLI (`agy`). Leave paid credits and pay-as-you-go off. Agents use Gemini models only, because the Claude and GPT models inside agy have a separate, small quota. quota-guard alerts when that quota goes up.
+- **Account switch:** always manual, with `/logout` and `/login` inside agy. quota-guard sends a hint at 85 % use, but it never switches accounts.
+- **Not Gemini CLI.** This setup uses `agy` (`~/.gemini/config/`, `~/.gemini/antigravity-cli/`), never `gemini` (`~/.gemini/settings.json`, `GEMINI.md`).
 
 > [!WARNING]
-> **Google can suspend Antigravity accounts.** The [Antigravity FAQ](https://antigravity.google/docs/faq#can-i-use-antigravity-cli-headless-mode-in-third-party-coding-agents-or-automate-account-switching) excludes headless CLI use inside third-party coding agents and automated account switching for consumer plans. Section 6 of the [additional terms](https://antigravity.google/terms) names suspension or termination as a possible result of access through third-party software. Paseo describes its provider as an ACP integration with the official CLI, but I found no explicit permission for Paseo with a consumer Google plan. quota-guard never switches accounts by itself, but a manual switch does not remove the third-party risk. The safe path is Claude in Paseo, and Gemini only in the official Antigravity app or CLI. Decide this for your own accounts.
+> **Google can suspend Antigravity accounts.** The [Antigravity FAQ](https://antigravity.google/docs/faq#can-i-use-antigravity-cli-headless-mode-in-third-party-coding-agents-or-automate-account-switching) excludes headless CLI use inside third-party coding agents and automated account switching for consumer plans. Section 6 of the [additional terms](https://antigravity.google/terms) names suspension or termination as a possible result of access through third-party software. Paseo describes its provider as an ACP integration with the official CLI, but I found no explicit permission for Paseo with a consumer Google plan. The safe path is Claude only in Paseo, and Gemini only in the official Antigravity app or CLI. Decide this for your own accounts.
 
-## Roles and routing
+## Profiles
 
-| Job | Tool | Paseo profile |
-| --- | --- | --- |
-| Plan, debug hard problems, review | Claude Code (Opus for plans) | `planner`, `reviewer-claude` |
-| Implement a clear plan (about 65 % of the implementation work) | agy with Gemini | `implementer`, or `implementer-fast` for one or two files with a clear test |
-| Implement when both Google accounts are at their cap | Claude Code (Sonnet) | `implementer-claude` |
-| Review a larger diff, read only | agy in plan mode | `reviewer` |
-| Review a security, data or release diff, read only | Claude Code (Sonnet, plan mode) | `reviewer-claude` |
+Paseo profiles are saved agent settings. `create_agent` has no profile parameter, so the orchestrator copies the fields of a profile from `list_profiles`.
 
-Why the split: the Claude subscription is the bottleneck, and two Google subscriptions have room. So Claude does the work that needs judgment, and Gemini does the typing. Small changes Claude makes directly, because a brief would cost more than the change.
+| Profile | Provider and model | Mode | Role |
+| --- | --- | --- | --- |
+| `planner` | Claude Opus, high thinking | plan | Plans in a Paseo session |
+| `orchestrator` | agy, Gemini Pro orchestrator | default | Runs the workflow when Claude is at its cap |
+| `explorer` | agy, Gemini, low thinking | plan, read-only | Broad search, research, reading other repos |
+| `implementer-fast` | agy, Gemini, low thinking | auto | Worker: one or two files with a clear test |
+| `implementer` | agy, Gemini, high thinking | auto | Worker: a normal ticket |
+| `implementer-hard` | agy, Gemini Pro orchestrator | auto | Worker: multi-step tickets, refactors, hard bugs. Also the second opinion for `/paseo-advisor` |
+| `implementer-claude` | Claude Sonnet | accept edits | Worker when agy is at its cap |
+| `reviewer` | agy, Gemini | plan, read-only | First review of a diff |
+| `reviewer-claude` | Claude Sonnet | plan, read-only | Review of security, data and release diffs |
 
-The brief to Gemini has five parts: task, files, contract, check command and limits. Gemini ends every task with a fixed block:
+Every `implementer*` profile starts with the same system prompt: *"You are a worker. Implement the ticket in the brief. Start no other agents."* Read-only profiles start with `Read-only review.`, which quota-guard uses to detect them. Exact model ids are in [`config.base.jsonc`](../setup/paseo/config.base.jsonc). Check them after CLI updates in **Settings → Providers**.
 
-```text
-STATUS: done | partial | blocked
-CHANGED: <file paths, comma-separated>
-CHECK: <command you ran> -> <pass | fail: short reason>
-COMMITS: <short hashes, or none>
-NOTES: <max 3 short lines: open points, risks, questions>
-```
+## Provider availability
 
-If the brief is unclear, Gemini stops with `STATUS: blocked` and a question instead of guessing. It may not change tests to make them pass, and it never pushes. The contract is in [`agy-extra.md`](../setup/scripts/agents/agy-extra.md), and `sync-agents.js` writes it into the agy rules. Claude runs the check again and reads the diff before anything is merged.
+The workflow uses two roles, not two providers. All state lives in tickets and branches, so work moves between providers at any time.
+
+| | Both providers | agy only (Claude at its cap) | Claude only (agy at its cap) |
+| --- | --- | --- | --- |
+| Orchestrator | Claude Opus, main session | Paseo `orchestrator` profile | Claude Opus, main session |
+| Workers | agy `implementer*` | agy `implementer*` | quota-guard swaps: implementer → Sonnet, explorer → Haiku |
+| Reviewer | `reviewer` | `reviewer` | `reviewer-claude` |
+
+I pick the orchestrator side by hand: I open the side that has quota. quota-guard's ntfy message tells me when Claude reaches its limit. For each **new** agent, quota-guard picks the provider.
+
+## quota-guard
+
+[quota-guard](../setup/paseo/plugins/quota-guard/README.md) runs inside the Paseo daemon.
+
+| Feature | What it does |
+| --- | --- |
+| Caps | Default 90 % (5 hours and week) for Antigravity, 85 % / 80 % for Claude. Measures the **used** share. A missing value counts as unknown and never triggers a cap. |
+| Role fallback | At the cap, the agent starts on the other provider with a model per role: orchestrator → Opus, implementer → Sonnet, explorer → Haiku, reviewer → the `reviewer-claude` profile. Both at the cap: the agent is blocked. A fallback never raises autonomy. |
+| Model allowlist | agy agents may use only the Gemini models in `geminiModels`. Others are rewritten to the fallback model. |
+| Worker guard | Blocks `implementer*`, `explorer` and `reviewer*` agents from starting agents or creating workspaces. |
+| Read-only approvals | For read-only profiles, auto-approves a shell command only when a strict grammar proves it reads and nothing else. Everything else waits for me. |
+| Ticket handoff | Optional. When an agent hits a usage limit in the middle of a turn and names a ticket, a replacement starts on the other provider in the same worktree with `Continue #<n>`. Once per ticket. |
+| Alerts | Cap, fallback, guard and quota messages go to ntfy (`NTFY_URL`, optional `NTFY_TOKEN`). |
+
+Known gap: Paseo has no plugin hook for `respond_to_permission`. So a worker answering a permission prompt is blocked by its profile prompt only.
 
 ## Windows PC as a host
 
-1. Install Paseo Desktop, Git for Windows, `gh`, Node.js, Claude Code and agy. This setup was built with Paseo 0.17.5, Claude Code 2.1.332 and agy 1.5.18. Check `Get-Command claude,agy,gh,node`. Restart Paseo after you change `PATH`. Native Windows keeps worktrees, the IDE and the CLIs on one file system. WSL2 is optional.
-2. Sign in with `gh auth login` and run `gh auth setup-git`. Keep `~/.claude` on the branch `master` (`git -C "$HOME/.claude" branch --show-current`). The apply script pulls only on that branch. `CLAUDE_CONFIG_BRANCH` selects another one.
-3. Sign in to Claude Code with `claude` and `/login`. Sign in to agy for account A in its own PowerShell window, then close the window:
+Tested with Paseo 0.18.2, Claude Code 2.1.331 and agy 1.5.22.
+
+1. Install Paseo Desktop, Git for Windows, `gh`, Node.js, Claude Code and agy. Check with `Get-Command claude, agy, gh, node`. Restart Paseo after a change to `PATH`.
+2. Run `gh auth login` and `gh auth setup-git`. Keep `~/.claude` on `master` (`git -C "$HOME/.claude" branch --show-current`). The apply script pulls only on that branch. `CLAUDE_CONFIG_BRANCH` selects another one.
+3. Sign in to Claude Code with `claude` and `/login`. Sign in to agy in a new PowerShell window, then close it:
 
    ```powershell
-   $env:SSH_CONNECTION = 'paseo'
    $env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
    agy
    ```
 
-   Account B needs its own HOME, because agy 1.5.18 ignores `ANTIGRAVITY_APP_DATA_DIR`. `agy-homes.js` creates `~/.agy-homes/b` and links the shared `~/.gemini/config` (rules, hooks, skills) into it. Open the sign-in URL in a private browser window and sign in there with account B. Otherwise the sign-in page uses the account that is active in your browser.
+   Check: `agy usage --json` shows usage values, not an auth error.
 
-   ```powershell
-   node "$HOME/.claude/scripts/setup/agy-homes.js"
-   $b = Join-Path $HOME '.agy-homes/b'
-   $env:HOME = $b; $env:USERPROFILE = $b
-   $env:SSH_CONNECTION = 'paseo'
-   $env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
-   agy
-   ```
-
-   If the agy banner then shows account A, delete `~/.agy-homes/b/.gemini/antigravity-cli/antigravity-oauth-token` and sign in again.
-
-4. Apply the config. Use a separate PowerShell window, not a Paseo session, because a Paseo session ends when you quit Paseo. Look at the preview first.
+4. Apply the config from a separate PowerShell window, not from a Paseo session. Look at the preview first:
 
    ```powershell
    node "$HOME/.claude/scripts/setup/apply.js" --host windows-pc --dry-run
    node "$HOME/.claude/scripts/setup/apply.js" --host windows-pc
    ```
 
-   The script pulls `~/.claude`, runs `sync-agents.js` and checks `~/.paseo/config.json`. If the file is stale, it asks you to quit Paseo (**tray icon → Quit**). It never stops Paseo itself. Each step reports `ok`, `changed`, `preview`, `skipped` or `failed`, and the last line must be `Done.`. Start Paseo again. Use the same script for every later update.
+   The script pulls `~/.claude`, runs `sync-agents.js` and checks `~/.paseo/config.json`. If the file is stale, it asks you to quit Paseo (**tray icon → Quit**). It never stops Paseo itself. Each step reports `ok`, `changed`, `preview`, `skipped` or `failed`. The last line must be `Done.`. Use the same script for every later update.
 
-5. Set the absolute agy path as `AGY_COMMAND` for quota-guard, then restart Paseo:
+5. Set the absolute agy path for quota-guard, then restart Paseo:
 
    ```powershell
    [Environment]::SetEnvironmentVariable('AGY_COMMAND', (Get-Command agy).Source, 'User')
    ```
 
-6. In **Settings → Plugins**, allow plugin execution and check that **Quota guard** is loaded. Check that **Usage** shows Claude values. Add your project checkouts with **Add project**.
-7. Create a pairing link in **Settings → Host → Devices → Relay**. Set a client password in the host security settings if you want one. See [Paseo: connectivity](https://paseo.sh/docs/connectivity) and [security](https://paseo.sh/docs/security).
+6. In **Settings → Plugins**, allow plugin execution and enable **quota-guard**. Check that **Usage** shows values for both providers.
+7. Create a pairing link in **Settings → Host → Devices → Relay**. See [Paseo: connectivity](https://paseo.sh/docs/connectivity) and [security](https://paseo.sh/docs/security).
+
+On a Mac, `bash ~/.claude/scripts/setup/macbook.sh preview` and `... apply` do the same with `--host macbook`.
 
 ## VPS as a host
 
-The VPS host is a Docker container that I deploy with Dokploy. It has no domain, no published port and no Docker socket. It only connects out to the relay and to GitHub.
+The VPS host is a Docker container that I deploy with Dokploy. It has no domain, no published port and no Docker socket. It only connects out to the relay and to GitHub. The image pins Paseo 0.18.2, Claude Code, agy 1.5.23, `uv`, a JDK and RTK, and checks each download against a pinned checksum.
 
-1. Create two fine-grained GitHub tokens with **Only select repositories** and store them in your secret manager:
-   - `GH_TOKEN`: **Contents** and **Pull requests** read and write for your project repos. Add **Issues** read and write if agents should work on issues. Do not include the config repo.
-   - `CLAUDE_CONFIG_READ_TOKEN`: **Contents** read only for `<owner>/<config-repo>`. The container pulls its settings, hooks and skills with it and can never push them.
-2. Create a Compose service in Dokploy from your config repo, branch `master`, path `docker/paseo-vps/compose.yaml`. Fill the variables from [`.env.example`](../setup/docker/paseo-vps/.env.example) through your secret manager. Set no domain and no port. Make sure agent branches cannot trigger production deploys.
-3. Deploy and wait for **healthy** (`docker inspect -f '{{.State.Health.Status}}' paseo`). Then run the bootstrap once from the VPS host shell. It sets up `gh` for git, clones `~/.claude` with the read token and installs rules, hooks and skills for agy:
+1. Create two fine-grained GitHub tokens with **Only select repositories** and keep them in your secret manager:
+   - `GH_TOKEN`: **Contents** and **Pull requests** read and write for your project repos. Add **Issues** read and write, because workers comment on tickets. Do not include the config repo.
+   - `CLAUDE_CONFIG_READ_TOKEN`: **Contents** read only for `<owner>/<config-repo>`. The container pulls settings, hooks and skills with it and can never push them.
+2. Create a Compose service in Dokploy from your config repo, branch `master`, path `docker/paseo-vps/compose.yaml`. Fill the variables from [`.env.example`](../setup/docker/paseo-vps/.env.example). Set no domain and no port. Make sure agent branches cannot trigger production deploys.
+3. Deploy and wait for **healthy** (`docker inspect -f '{{.State.Health.Status}}' paseo`). Run the bootstrap once. It sets up `gh` for git, clones `~/.claude` with the read token and installs the agy rules, hooks and skills:
 
    ```sh
    docker exec -it --user paseo paseo paseo-vps-bootstrap <owner>/<config-repo>
    ```
 
-4. Write the Paseo config with the apply script from the Dokploy checkout (`ls -d /etc/dokploy/compose/*/code/docker/paseo-vps`):
+4. Write the Paseo config with the apply script from the Dokploy checkout:
 
    ```sh
    bash /etc/dokploy/compose/<app>/code/docker/paseo-vps/apply.sh
    ```
 
-   It pulls `~/.claude` in the container and runs the agy sync. If the Paseo config is stale, it shows the changed keys and asks. Then it stops the container, writes the file from a one-off container without network, and starts the container again. Always run the copy from the Dokploy checkout, never the one in the container volume, because agents can change the volume.
+   It pulls `~/.claude` in the container and runs the agy sync. If the Paseo config is stale, it shows the changed keys and asks. Then it stops the container, writes the file from a one-off container without network, and starts it again. Always run the copy from the Dokploy checkout, never the one in the container volume, because agents can change the volume.
 
-5. Sign in to Claude Code with `docker exec -it --user paseo paseo claude` and `/login`. Sign in to agy for account A:
-
-   ```sh
-   docker exec -it --user paseo -e SSH_CONNECTION=paseo -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
-   ```
-
-   Account B uses `/home/paseo/.agy-homes/b`. Use a private browser window again:
+5. Sign in to Claude Code with `docker exec -it --user paseo paseo claude` and `/login`. Sign in to agy with the Google account of this host:
 
    ```sh
-   docker exec --user paseo paseo node /home/paseo/.claude/scripts/setup/agy-homes.js
-   docker exec -it --user paseo -e HOME=/home/paseo/.agy-homes/b -e SSH_CONNECTION=paseo \
-     -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
+   docker exec -it --user paseo -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
    ```
 
-   agy shows the account at start. A and B must show different accounts.
+   If agy shows no sign-in URL, add `-e SSH_CONNECTION=paseo` to this one command. Check: `docker exec --user paseo paseo agy usage --json` shows usage values.
 
-6. Create the pairing link with `docker exec -it --user paseo paseo paseo daemon pair`. Pair one client and allow plugins as on Windows.
-7. Clone projects as user `paseo`, for example `docker exec -it --user paseo paseo gh repo clone <owner>/<project> /workspace/<project>`, and add `/workspace/<project>` in Paseo. Docker-based integration tests run on the PC or in CI.
+6. Create the pairing link with `docker exec -it --user paseo paseo paseo daemon pair`. Allow plugins as on Windows.
+7. Clone projects as user `paseo`, for example `docker exec -it --user paseo paseo gh repo clone <owner>/<project> /workspace/<project>`, and add `/workspace/<project>` in Paseo.
 8. Keep both volumes on updates. `paseo-home` holds sign-ins, Paseo data, config and worktrees. `paseo-workspace` holds the project checkouts. Treat a backup of them like credentials. Details are in the [VPS reference](../setup/docker/paseo-vps/README.md).
 
 > [!IMPORTANT]
-> Agents and the daemon share the user `paseo` in the container. An agent with shell access can read the local sign-ins, files and the daemon API. The limit for GitHub writes is the token scope plus branch protection. Keep deploy keys and production credentials out of the container. Worktrees separate work, they are not a security boundary.
+> Agents and the daemon share the user `paseo` in the container. An agent with shell access can read the local sign-ins, files and the daemon API. The limit for GitHub writes is the token scope plus branch protection. Keep deploy keys and production credentials out of the container. Worktrees separate work. They are not a security boundary.
 
-### GitHub writes from a session
+## Project setup for worktrees
 
-1. Claude writes, checks and commits in the project worktree. That needs no approval.
-2. For a push, Claude shows the target repo and branch, and you approve the command once in the Claude Code dialog in Paseo. Creating, updating or commenting on a PR is another approval. This works from the phone too.
-3. Merging a PR needs its own approval. If the merge triggers a production deploy, you do it yourself.
+Each Paseo worker gets a fresh git worktree, without `node_modules` or a virtual env. Run `/worktree-setup` once per project. It writes `paseo.json`:
 
-The `ask` rules in [`settings.json`](../setup/settings.json) make these dialogs appear. The `/ship` skill approves one push of the current feature branch, and `/release` asks before each push.
+```json
+{
+  "worktree": {
+    "setup": ["npm ci", "uv sync --locked --directory api"]
+  },
+  "scripts": {
+    "check": { "command": "npm run lint && npm test && uv run --directory api pytest" }
+  }
+}
+```
+
+The `setup` command runs when Paseo creates the worktree. The `check` script is the default check in every brief. See the [skill](../plugin/skills/worktree-setup/SKILL.md) for the exact format per stack.
 
 ## Paseo config
 
-Edit only the JSONC sources, never `~/.paseo/config.json` directly. `build-config.js` merges [`config.base.jsonc`](../setup/paseo/config.base.jsonc) with the host overlay ([`windows-pc.jsonc`](../setup/paseo/hosts/windows-pc.jsonc) or [`vps.jsonc`](../setup/paseo/hosts/vps.jsonc)), validates the result against the [pinned schema](../setup/paseo/schema/paseo.config.v1.json), keeps the password hash, relay data and plugin approval, and backs up the old file as `config.json.bak`. Commit and push the change, then run the apply script on each host.
+Edit only the JSONC sources, never `~/.paseo/config.json`. `build-config.js` merges [`config.base.jsonc`](../setup/paseo/config.base.jsonc) with the host overlay (`windows-pc`, `macbook` or `vps`), validates the result against the [pinned schema](../setup/paseo/schema/paseo.config.v1.json), keeps the password hash, relay data and plugin approval of the old file, and saves it as `config.json.bak`. Commit and push the change, then run the apply script on each host.
 
 | Area | Setting |
 | --- | --- |
 | Daemon | `127.0.0.1:6767`, relay on, no proxy in front |
-| Profiles | The six roles above. Models and modes are in the base config. Check them after CLI updates in **Settings → Providers**. |
-| Worktrees | Paseo default path. Project setup commands go into the project's `paseo.json`. |
-| Runtime | The VPS turns off the web UI, dictation and voice mode. |
-| MCP | Paseo MCP for orchestration is on. GitHub goes through `gh`, not an MCP server. |
+| Profiles | The nine profiles above |
+| Worktrees | Paseo default path. Project setup comes from each project's `paseo.json` |
+| Runtime | The VPS turns off the web UI, dictation and voice mode |
+| MCP | Paseo MCP for orchestration is on. GitHub goes through `gh`, not an MCP server |
 
-Version updates and the schema refresh are in the [Paseo reference](../setup/paseo/README.md).
+Version updates and the schema refresh are in the [Paseo reference](../setup/paseo/README.md). How to write a Paseo plugin is in the [plugin guide](../setup/paseo/plugin-guide.md).
 
-## quota-guard
+## GitHub writes from a session
 
-[quota-guard](../setup/paseo/plugins/quota-guard/README.md) runs when Paseo creates an interactive agent:
+1. An agent writes, checks and commits in its own worktree. Workers never commit on `main` or `master`. That needs no approval.
+2. Issue comments, labels and new issues need no approval. Workers post their progress there.
+3. A push needs one approval in the Claude Code dialog in Paseo. This works from the phone too. `/ship` approves exactly one push of the current feature branch.
+4. Creating, updating or merging a PR is a separate approval each. A merge that triggers a production deploy I do myself.
 
-- **Account per host.** **Settings → Quota guard** or the command `Switch Gemini account` selects Google A or Google B. The choice applies to new Gemini agents on that host. A running session keeps its account. A simple split is account A on one host and account B on the other.
-- **Caps.** Defaults are 90 % (5 hours) and 90 % (week) per Google account, and 85 % / 80 % for Claude. They measure the **used** share. A missing window counts as unknown and cannot trigger a cap.
-- **Fallback.** If the chosen provider is at its cap, quota-guard starts the agent on the other provider (Gemini to Claude, or the reverse). If both are at the cap, or the fallback is off, it blocks the agent. A fallback keeps the mode but never raises autonomy. Unknown values allow the agent.
-- **Alerts.** Cap, fallback and account switch messages go to an ntfy topic (`NTFY_URL`, optional `NTFY_TOKEN`). Normal Paseo notifications (agent done, approval needed) work without it.
+The `ask` rules in [`settings.json`](../setup/settings.json) make these dialogs appear.
 
-To test a cap, set it just below the current use, start a new agent in a throwaway worktree, check the provider and the message, then set it back. A third account needs `node agy-homes.js --account c`, its own sign-in and an entry in the plugin. There is no automatic account switch.
+## One source for every agent
 
-## One source for three agents
+`~/.claude` is the only place I edit. [`sync-agents.js`](../setup/scripts/agents/sync-agents.js) writes `CLAUDE.md`, rules, skills, hooks and agents into the formats agy and Codex expect, and the apply scripts run it on every host.
 
-`~/.claude` is the only place I edit. [`sync-agents.js`](../setup/scripts/agents/sync-agents.js) turns `CLAUDE.md`, rules, skills, hooks and agents into the formats Codex and agy expect (`~/.codex/`, `~/.gemini/config/`), and the apply scripts run it on every host. Skills with `disable-model-invocation: true` (`ship`, `release`, `grill-with-docs`) are not synced, because the other tools may not honor that field. Hook input and output are normalized, so `bash-guard.js` protects agy and Codex too.
-
-## Daily flow
-
-1. Open the project on the target host and create a worktree from the right base, for example `origin/main`.
-2. Start `planner` with the goal, the files and the checks. Send the plan with `/paseo-handoff` to `implementer`, or to `implementer-fast` for one or two files with a clear test.
-3. The implementer builds and tests, then answers with `STATUS:`. Run the check again yourself and read the diff.
-4. Start `reviewer` for a larger diff, or `reviewer-claude` for security, data or release diffs. Then approve the push and the PR.
-5. When the task is done or the context is full, run `/checkpoint` and `/clear`. The next session reads `.claude/checkpoint.md`.
+- Rules become native agy rules: `always_on` without `paths:`, `model_decision` with `paths:`.
+- `<!-- claude-only -->` blocks stay out of agy. `<!-- orchestrator -->` blocks go to agy, so the `orchestrator` profile can run the workflow.
+- `agy-extra.md` adds the worker contract and a tool translation table (Skill tool → read the skill file, sub-agent → Paseo `explorer`).
+- Hook input and output are normalized, so `bash-guard.js` and the secret scan protect agy too. A test checks that agy gets the same guards as Claude.
+- Size checks stop the sync when an agy file gets too large.
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| Provider not available | Diagnostic report, absolute CLI path, version, sign-in in the right HOME, restart of Paseo Desktop |
-| Relay does not connect | Daemon runs, relay is on, outbound traffic is possible. Create a new pairing link. |
-| Quota guard missing | Plugin execution is allowed, the plugin path in the config exists on this host, plugin log |
-| agy account B shows account A | The browser signed in with its active account. Delete `antigravity-oauth-token` under `~/.agy-homes/b/.gemini/antigravity-cli` and sign in again in a private window. |
+| Provider not available | Diagnostics in **Settings → Providers**, absolute CLI path, version, sign-in, restart Paseo Desktop |
+| Relay does not connect | Daemon runs, relay is on, outbound traffic works. Create a new pairing link. |
+| quota-guard missing | Plugin execution allowed, plugin path exists on this host, plugin log |
+| No Gemini numbers | `agy usage --json` as the daemon user. After an auth error, polling pauses until a manual **Refresh** in **Settings → Quota guard**. |
+| A worker cannot start an agent | Intended. The worker guard blocks it. The orchestrator starts agents. |
 | `[pull] skipped` | `~/.claude` is not on `master`. Switch the branch or set `CLAUDE_CONFIG_BRANCH`. |
 | `[pull] failed` | `~/.claude` has local commits, so a fast-forward is not possible. Push or drop them. |
 | `[paseo] failed: the daemon is still running` | Quit Paseo from the tray icon and run the script in its own terminal. |
 | `build-config.js --check failed` | Schema error in the JSONC sources. Read the `Schema check failed` lines. |
 | VPS container not healthy after `apply.sh` | `docker logs paseo --tail 50` |
-| No Gemini numbers | Check `/usage` in agy first. agy 1.5.18 reported only a weekly window for Gemini models. |
 
 ## Sources
 
