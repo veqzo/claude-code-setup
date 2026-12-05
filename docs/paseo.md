@@ -145,7 +145,7 @@ The VPS host is a Docker container that I deploy with Dokploy. It has no domain,
 1. Create two fine-grained GitHub tokens with **Only select repositories** and keep them in your secret manager:
    - `GH_TOKEN`: **Contents** and **Pull requests** read and write for your project repos. Add **Issues** read and write, because workers comment on tickets. Do not include the config repo.
    - `CLAUDE_CONFIG_READ_TOKEN`: **Contents** read only for `<owner>/<config-repo>`. The container pulls settings, hooks and skills with it and can never push them.
-2. Create a Compose service in Dokploy from your config repo, branch `master`, path `docker/paseo-vps/compose.yaml`. Fill the variables from [`.env.example`](../setup/docker/paseo-vps/.env.example). For a one-provider preset, set `INSTALL_AGY=false` (`claude-only`) or `INSTALL_CLAUDE=false` (`agy-only`); compose passes them to the image build. Set no domain and no port. Make sure agent branches cannot trigger production deploys.
+2. Create a Compose service in Dokploy from your config repo, branch `master`, path `docker/paseo-vps/compose.yaml`. Fill the variables from [`.env.example`](../setup/docker/paseo-vps/.env.example). For a one-provider preset, set `PASEO_CONFIG_PRESET` and match the build flags (`claude-only`: `INSTALL_AGY=false`; `agy-only`: `INSTALL_CLAUDE=false`); compose passes `PASEO_CONFIG_PRESET` into the container and the build flags to the image build. Set no domain and no port. Make sure agent branches cannot trigger production deploys.
 3. Deploy and wait for **healthy** (`docker inspect -f '{{.State.Health.Status}}' paseo`). Run the bootstrap once. It sets up `gh` for git, clones `~/.claude` with the read token and installs the agy rules, hooks and skills:
 
    ```sh
@@ -158,7 +158,7 @@ The VPS host is a Docker container that I deploy with Dokploy. It has no domain,
    bash /etc/dokploy/compose/<app>/code/docker/paseo-vps/apply.sh
    ```
 
-   It pulls `~/.claude` in the container and runs the agy sync. If the Paseo config is stale, it shows the changed keys and asks. Then it stops the container, writes the file from a one-off container without network, and starts it again. Always run the copy from the Dokploy checkout, never the one in the container volume, because agents can change the volume.
+   It pulls `~/.claude` in the container, runs the agy sync, and reads `PASEO_CONFIG_PRESET` from the container (default `both`) for the config check and write. If the Paseo config is stale, it shows the changed keys and asks. Then it stops the container, writes the file from a one-off container without network, and starts it again. Always run the copy from the Dokploy checkout, never the one in the container volume, because agents can change the volume.
 
 5. Sign in to the CLIs that the image has. Claude Code: `docker exec -it --user paseo paseo claude` and `/login`. Sign in to agy with the Google account of this host:
 
