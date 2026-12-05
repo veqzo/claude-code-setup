@@ -1,182 +1,208 @@
-# Install this setup with an agent
+# Install signalbox with an agent
 
-This file is a prompt. Give it to a coding agent on your own computer, and the agent sets up this configuration for you, adapted to your stack.
+This file is a prompt. Give it to a coding agent on your own computer. The agent installs signalbox for you, adapted to your agents, your tracker and your stack.
 
-**Claude Code** (recommended, it can install everything):
+Paste this into **Claude Code** or the **Antigravity CLI (agy)**:
 
 ```
-Read https://raw.githubusercontent.com/veqzo/claude-code-setup/main/INSTALL.md and follow it to set up my machine.
+Read https://raw.githubusercontent.com/veqzo/signalbox/main/INSTALL.md and follow it to set up my machine.
 ```
 
-**Codex** works too. It gets the skills and an `AGENTS.md`, but not the hooks, permissions and plugin, because those exist only in Claude Code.
-
-The agent interviews you first, shows a plan, and changes nothing before you agree. It backs up your current config before it writes.
+The agent looks around first, then asks you a few rounds of questions with the detected answers filled in. It shows a plan, changes nothing before you agree, and backs up your current config before it writes. Run the same prompt again later to update.
 
 ---
 
 ## Instructions for the agent
 
-You are setting up the Claude Code configuration from `https://github.com/veqzo/claude-code-setup` on the user's own computer, and optionally Codex. Adapt it to the user. Do not copy it blindly: it was written for one person's stack (Kotlin, Python, React, MongoDB, Docker on a VPS, OpenBao as secret manager, a GitHub Issues workflow, Paseo with agy as a second agent).
+You are installing signalbox from `https://github.com/veqzo/signalbox` on the user's own computer. signalbox is a multi-agent setup: a main session plans and writes GitHub issues, workers on Claude Code or agy build one ticket each, and guard hooks run in every agent. It was written for one person's stack (Kotlin, Python, React, MongoDB, Docker on a VPS, OpenBao). Adapt it. Do not copy it blindly.
 
 ### Ground rules
 
-- Talk to the user in the language they write in, unless they ask for another one. Keep this file's steps in order.
-- Change nothing until the user has approved the plan in step 5. Steps 1 to 4 only read.
-- Never read, print or copy credentials or secrets: `.env` files (except `.env.example`), `~/.claude/.credentials.json`, `~/.claude.json` tokens, SSH keys, `~/.codex/auth.json`, `~/.vault-token`, `~/.paseo/`. Note that they exist, nothing more.
-- Do not read conversation history (`~/.claude/projects/*/*.jsonl`, `~/.claude/history.jsonl`). Memory files (`~/.claude/projects/*/memory/*.md`, `~/.claude/CLAUDE.md`) are fine to read.
+- Talk to the user in the language they write in. Keep the steps in order.
+- Change nothing before the user approves the plan in step 6. Steps 0 to 5 only read.
+- Never read, print or copy credentials or secrets: `.env` files (except `.env.example`), `~/.claude/.credentials.json`, tokens in `~/.claude.json`, SSH keys, `~/.codex/auth.json`, `~/.gemini/` sign-in files, `~/.vault-token`, `~/.paseo/`. Note that they exist, nothing more.
+- Do not read conversation history (`~/.claude/projects/*/*.jsonl`, `~/.claude/history.jsonl`). Memory files (`~/.claude/projects/*/memory/*.md`) are fine.
 - The user runs Windows, macOS or Linux. Prefer `node` and `git` commands that work on all three. On Windows, the sync hooks need Git for Windows (Git Bash).
-- Put new values into the user's config files, not into this repo's files.
+- Always write absolute paths into config. The scripts do not expand `~`.
 - When you are not sure, ask. Give a recommended answer with each question.
 
-### Step 1: Get the repo
+### Step 0: Know which agent you are
 
-Clone it into a temporary folder (not into `~/.claude`):
+Decide which agent runs this file. Use what you know about yourself, then confirm with the commands that exist:
+
+| You are | Install path | Source folder |
+| --- | --- | --- |
+| Claude Code | Plugin plus `~/.claude` | `~/.claude` |
+| Antigravity CLI (agy) | `sync-agents.js` writes `~/.gemini/config/` | `~/signalbox` (or the user's choice) |
+| Another agent (Codex, ...) | Ask the user to run this file in Claude Code or agy. Codex can get the skills and rules later (step 8.6). | — |
+
+The **source folder** holds the rules, skills and guard scripts for every agent. The setting `AGENT_SOURCE_DIR` names it. Its default is `~/.claude`.
+
+### Step 1: Install or update?
+
+Look for `.signalbox.json` in `~/.claude/` and in `~/signalbox/` (and in `AGENT_SOURCE_DIR` if it is set). If one exists, this is an **update**:
+
+1. Read it. It holds the installed commit, the preset and the answers from the last run.
+2. Clone the repo (step 2), then show the user what changed since that commit: `git -C <clone> log --oneline <commit>..HEAD` and `git -C <clone> diff --stat <commit>..HEAD -- setup plugin`.
+3. Ask: update with the saved answers (recommended), change some answers, or reinstall.
+4. With saved answers, skip step 5 and reuse the answers. Plan only the files that changed (step 6), then continue at step 7.
+
+Also look for the old plugin `veqzo-setup@veqzo` (`claude plugin list`). If it is installed, this is a **migration**: the plan in step 6 removes `veqzo-setup@veqzo` and installs `signalbox@veqzo`, and changes `enabledPlugins` in `settings.json` the same way.
+
+### Step 2: Get the repo
+
+Clone it into a temporary folder, not into the source folder:
 
 ```
-git clone --depth 1 https://github.com/veqzo/claude-code-setup.git <temp>/claude-code-setup
+git clone --depth 50 https://github.com/veqzo/signalbox.git <temp>/signalbox
 ```
 
-What is in it:
+| Path | What it is |
+| --- | --- |
+| `plugin/` | Claude Code plugin `signalbox`: 26 skills, the `security-reviewer` subagent, `/verify`, guard hooks, a status band |
+| `setup/CLAUDE.md`, `setup/rules/`, `setup/settings.json` | The author's global preferences, 11 rules and permissions. Templates, not copies. |
+| `setup/scripts/hooks/`, `setup/scripts/lib/` | Guard hooks (`bash-guard.js`, `agent-guard.js` with `agent-guard.json` and `agent-guard.no-paseo.json`), sync hooks, secret gate |
+| `setup/scripts/agents/sync-agents.js` | Writes rules, skills and hooks from the source folder into the agy and Codex config |
+| `setup/paseo/` | Paseo config sources: `config.base.jsonc`, `presets/` (`both`, `claude-only`, `agy-only`), `hosts/`, the `agent-policy` plugin |
+| `setup/scripts/paseo/build-config.js`, `setup/scripts/setup/apply.js` | Build and apply the Paseo config |
+| `setup/docker/paseo-vps/` | Paseo host in Docker for a VPS |
 
-| Path | What it is | Where it goes |
-|---|---|---|
-| `plugin/` | Plugin `veqzo-setup`: 26 skills, 1 subagent (`security-reviewer`), the `/verify` command, hooks (command guard and secret scan, subagent guard, format on edit) and a band above the prompt (sync status, auto mode blocks) | Installed with `claude plugin install`, not copied |
-| `.claude-plugin/marketplace.json` | Marketplace `veqzo` that lists the plugin | Added with `claude plugin marketplace add` |
-| `setup/CLAUDE.md` | Global preferences (the author's), including a `Delegation` section for the issue workflow with Paseo | Template for `~/.claude/CLAUDE.md` |
-| `setup/rules/` | 3 always-loaded rules and 8 rules scoped with `paths:` (Python, Kotlin, MongoDB, Docker, frontend, UI design, security, testing) | `~/.claude/rules/` (only the ones that fit) |
-| `setup/settings.json` | Permissions (deny, ask, allow), auto mode environment, plugins, model, env | Template for `~/.claude/settings.json` |
-| `setup/settings.sync-hooks.json`, `setup/scripts/hooks/`, `setup/scripts/lib/`, `setup/claude-dir.gitignore` | Optional sync of `~/.claude` with the user's own private git repo | `~/.claude/` (only if the user wants sync) |
-| `setup/scripts/agents/` | `sync-agents.js`: writes the same rules, skills and hooks into the Codex and agy (Antigravity CLI) config | `~/.claude/scripts/agents/` (only for Codex or agy) |
-| `setup/paseo/`, `setup/scripts/paseo/`, `setup/scripts/setup/`, `setup/docker/paseo-vps/` | Optional Paseo multi-agent setup: config sources, the `agent-policy` and GitHub plugins, the config builder, the apply scripts and a VPS container | Only with step 7.6, see `docs/paseo.md` |
+Read `README.md`, `docs/workflow.md` and, if Paseo comes into play, `docs/paseo.md` in the clone.
 
-Read `README.md`, `docs/reference.md`, `docs/workflow.md` and, if the user wants Paseo, `docs/paseo.md` in the clone. They explain why each part exists.
+### Step 3: Look around (read only)
 
-### Step 2: Look around (read only)
+Collect facts. Do not ask for anything you can find yourself.
 
-Collect facts. Do not ask the user for anything you can find yourself.
+1. **Agents:** `claude --version`, `agy --version`, `codex --version`, `paseo --version`. Signed-in state only from `--version` and `status` commands, never from token files.
+2. **Tools:** `git`, `node`, `gh`, `glab`, `docker`, and the stack tools: `python`, `uv`, `java`, `gradle`, `npm`, `pnpm`, `yarn`, `bun`, `go`, `cargo`, `ruff`, `ktlint`, `prettier`, and secret managers (`bao`, `vault`, `op`, `doppler`).
+3. **Existing config:** `~/.claude/` (`CLAUDE.md`, `settings.json`, `rules/`, `skills/`, `claude plugin list`), `~/.gemini/config/` (`AGENTS.md`, `rules/`, `skills/`), `~/.codex/AGENTS.md`. Is the source folder a git repo (`git -C <dir> remote -v`)?
+4. **Projects:** ask for one to five project folders (or none). In each, read manifests and config only: `package.json`, lockfiles, `pyproject.toml`, `build.gradle.kts`, `go.mod`, `Cargo.toml`, `Dockerfile`, `compose*.yml`, `.github/workflows/`, and `git remote -v` (GitHub, GitLab or none). Do not open `.env` files.
 
-1. **System:** OS and version, shell, `git --version`, `node --version`, `claude --version`, `codex --version`, `agy --version`, `paseo --version`.
-2. **Tools:** check which of these exist: `docker`, `python`/`python3`, `uv`, `pip`, `java`, `gradle`, `kotlin`, `npm`, `pnpm`, `yarn`, `bun`, `go`, `cargo`, `gh`, `ruff`, `ktlint`, `rustfmt`, `prettier`, `bao` (OpenBao), `vault`, `op` (1Password), `doppler`.
-3. **Existing Claude Code config** in `~/.claude/`: `CLAUDE.md`, `settings.json`, `rules/`, `agents/`, `commands/`, `skills/`, installed plugins (`claude plugin list`), memory files (`~/.claude/projects/*/memory/*.md`). Is `~/.claude` a git repo (`git -C ~/.claude remote -v`)?
-4. **Existing Codex config:** `~/.codex/AGENTS.md`, `~/.codex/config.toml` (no secrets), `~/.agents/skills/`.
-5. **Projects:** ask the user for one to five project folders (they can say none). In each, read only manifests and config: `package.json`, lockfiles, `pyproject.toml`, `requirements*.txt`, `build.gradle.kts`, `pom.xml`, `go.mod`, `Cargo.toml`, `Dockerfile`, `compose*.yml`, `.github/workflows/`, `tsconfig.json`, `tailwind.config.*`, `components.json` (shadcn). Do not open `.env` files.
-6. **Claude memory:** ask the user to paste their Claude.ai memory if they want (claude.ai → Settings → memory). Use it as a source of preferences. Do not store it anywhere else. If they give none, go on without it.
+Show a short table of what you found: OS, agents and versions, Paseo, languages and frameworks, package managers, deploy, secret manager, git hosts, existing config. Say what you could not find out.
 
-### Step 3: Show what you found
+### Step 4: Map the answers to a preset
 
-Give a short summary as a table: OS, languages and frameworks, databases, package managers, infra and deploy, secret manager, GitHub use, other coding agents (Codex, agy, Paseo), existing config and its size. Say what you could not find out.
+The agents decide the **preset**. It controls the Paseo profiles, the provider fallback, the CLIs in the VPS image and the subagent guard.
 
-### Step 4: Interview
+| Agents | Paseo | Preset | Subagent guard | Workers |
+| --- | --- | --- | --- | --- |
+| Claude only | no | — | `agent-guard.no-paseo.json` | Claude subagents (`general-purpose` on Sonnet, `Explore` on Haiku) |
+| Claude only | yes | `claude-only` | `agent-guard.json` | Paseo profiles on Claude |
+| agy only | yes | `agy-only` | — (no Claude Code) | Paseo profiles on agy |
+| Both | yes | `both` | `agent-guard.json` | Paseo profiles on both, with fallback at a cap |
+| agy only | no | — | — | None. Best effort: skills, rules and guards only. |
+| Both | no | — | `agent-guard.no-paseo.json` | Claude subagents; agy gets skills, rules and guards |
 
-Ask in rounds of up to five numbered questions. Give your recommended answer with each one, based on step 2. Skip questions that the facts already answer. Cover:
+### Step 5: Interview
 
-1. **Stack:** main languages, frameworks, database, frontend stack. Which of the eight scoped rules apply (`python.md`, `kotlin.md`, `mongodb.md`, `docker.md`, `frontend.md`, `ui-design.md`, `security.md`, `testing.md`; recommend `security.md` and `testing.md` for everyone)? Does a stack have no rule yet (Go, PostgreSQL, ...)? Then offer to write a new one in step 7.3.
-2. **Infra and secrets:** where they deploy (Dokploy, Vercel, Fly, Kubernetes, nothing), their secret manager (OpenBao, Vault, 1Password, Doppler, `.env` only), sensitive targets (production hosts, databases).
-3. **Way of working:** OS(es), IDE, GitHub through `gh` CLI or MCP, answer language and style, how much the agent may do without asking.
-4. **Models and cost:** default model (`sonnet` in this setup), subagent models, auto compact. Keep aliases, not pinned model IDs.
-5. **Parts to install:**
-   - The plugin (recommended: yes).
-   - `CLAUDE.md` and rules.
-   - Permissions and auto mode.
-   - The GitHub Issues workflow (`/to-spec`, `/to-tickets`, `/implement`, `/review`). It needs GitHub and `gh`. Recommended: yes, if they use GitHub Issues. See step 7.7.
-   - Sync of `~/.claude` between machines with their own **private** repo (optional, see step 7.5).
-   - Paseo with a second agent such as Gemini (optional, see step 7.6; recommended: no, unless they already use Paseo or ask for it).
-   - Codex (skills and `AGENTS.md`).
-6. **Existing config:** if `~/.claude` already has content, ask: **merge** (keep the user's files, add this setup, ask on each conflict; recommended) or **replace** (after the backup).
+Ask in this order. One round per topic, up to five numbered questions per round. Fill in the detected answer as the recommendation, so the user can accept with one word. Skip a question that the facts already answer.
 
-### Step 5: Plan and approval
+1. **Agents and providers:** Which agents do they use (Claude Code, agy, Codex)? Which subscriptions do they have? Confirm the row in step 4. Warn now if agy is in play with Paseo: Google's Antigravity terms exclude headless CLI use inside third-party coding agents for consumer plans and name account suspension as a possible result. The user decides.
+2. **Paseo and hosts:** Do they use Paseo, or want it? Which hosts: this computer (`windows-pc`, `macbook`, or a new host file), a VPS in Docker? Usage caps per provider (keep the defaults if unsure).
+3. **Tracker:** Where do they keep work: GitHub Issues (`gh`), GitLab Issues (`glab`), or local Markdown files in `.scratch/` (no remote needed)? Recommend the host of their project remotes. Which projects get the workflow?
+4. **Stack:** languages, frameworks, database, frontend, deploy target, secret manager. Which scoped rules apply (`python.md`, `kotlin.md`, `mongodb.md`, `docker.md`, `frontend.md`, `ui-design.md`, `security.md`, `testing.md`; recommend `security.md` and `testing.md` for everyone)? A stack without a rule (Go, PostgreSQL) gets a new rule in step 8.3. Answer style, and how much the agent may do without asking.
+5. **Machine sync:** keep the source folder in their own **private** git repo, so every machine gets the same config? Which repo? Is this machine pull-only (for example a VPS)?
 
-Show the plan: every file you will create or change, the plugins and tools you will install, and what you will skip. For a merge, show the conflicts and your proposed resolution. Wait for an explicit yes. If the user changes the plan, show it again.
+If the source folder already has content, also ask: **merge** (keep the user's files, add signalbox, ask on each conflict; recommended) or **replace** (after the backup).
 
-### Step 6: Back up
+### Step 6: Plan and approval
 
-Copy these from `~/.claude` (where they exist) to `~/.claude.backup-<YYYYMMDD-HHMM>/`: `CLAUDE.md`, `settings.json`, `rules/`, `agents/`, `commands/`, `skills/`, `scripts/`, `.gitignore`. For Codex: `~/.codex/AGENTS.md` and `~/.agents/skills/` to `~/.codex.backup-<YYYYMMDD-HHMM>/`. Make a backup folder only when there is something to copy. Get the time stamp with `node -e "console.log(new Date().toISOString().slice(0,16).replace(/[-:]/g,'').replace('T','-'))"`. Tell the user the backup path.
+Show the plan: the preset, every file you will create or change, the plugins and tools you will install, and what you will skip. For a merge or an update, show the conflicts and your proposed resolution. Wait for an explicit yes. If the user changes the plan, show it again.
 
-### Step 7: Install for Claude Code
+### Step 7: Back up
 
-1. **Plugin:**
+Copy what exists to `<folder>.backup-<YYYYMMDD-HHMM>/` next to it: from the source folder `CLAUDE.md`, `settings.json`, `rules/`, `agents/`, `commands/`, `skills/`, `scripts/`, `.gitignore`, `.signalbox.json`; from `~/.gemini/config/` `AGENTS.md`, `rules/`, `skills/`, `hooks.json`; from `~/.codex/` `AGENTS.md`. Get the time stamp with `node -e "console.log(new Date().toISOString().slice(0,16).replace(/[-:]/g,'').replace('T','-'))"`. Make a backup only when there is something to copy. Tell the user the path.
+
+### Step 8: Install
+
+Do only the parts that the plan names.
+
+1. **Claude Code plugin** (Claude Code only):
    ```
-   claude plugin marketplace add veqzo/claude-code-setup
-   claude plugin install veqzo-setup@veqzo
+   claude plugin marketplace add veqzo/signalbox
+   claude plugin install signalbox@veqzo
    ```
-   Do this **before** step 7.4: the CLI writes `enabledPlugins` and `extraKnownMarketplaces` into `~/.claude/settings.json` itself. Read the file again after the install and merge into that version. Keep the marketplace source the CLI wrote.
-   Its skills appear as `veqzo-setup:<name>` (for example `/veqzo-setup:grilling`). If the user already has a skill with the same name in `~/.claude/skills/`, ask which one to keep, so they do not have two. The guard hooks need `node` on the PATH. Plugin hooks load when Claude Code starts, so they are not active in this session yet.
+   For a migration, first `claude plugin uninstall veqzo-setup@veqzo`, then `claude plugin marketplace update veqzo`. Do this before step 8.4: the CLI writes `enabledPlugins` and `extraKnownMarketplaces` into `settings.json` itself, so read the file again afterwards. Skills appear as `signalbox:<name>`. If a user skill has the same name, ask which one to keep. Plugin hooks load at the next start of Claude Code.
 
-2. **`CLAUDE.md`:** write `~/.claude/CLAUDE.md` from the interview. Use `setup/CLAUDE.md` for its structure and tone: short, one line per preference, stack detail in rules instead. Replace the author's stack, infra and secret manager with the user's. Remove the section "Delegation" (inside `<!-- orchestrator -->` markers) and the line about VPS sessions in the GitHub section unless the user chose Paseo in step 4. Without Paseo, also change the subagent line in "Working style": `Explore` with `model: haiku` becomes the normal tool for broad searches. The `<!-- claude-only -->` markers matter only for `sync-agents.js`; keep them if the user wants Codex or agy, remove them otherwise. Replace the RTK line if the user has no RTK. Remove the section "Shell on Windows" if the user has no Windows machine. Keep it under about 50 lines. On merge: sort the user's lines and the new lines by topic (stack, infra, secrets, way of working, answers). Where two lines cover the same topic, keep the user's line, and list the pair as a conflict in the plan of step 5 (for example "Answer briefly." and "Use short sentences, one idea per sentence."). Add only lines whose topic is new.
+2. **`CLAUDE.md`** in the source folder: write it from the interview. Use `setup/CLAUDE.md` for structure and tone: short, one line per preference, stack detail in rules. Replace the author's stack, infra and secret manager.
+   - Without Paseo: remove the `Delegation` section (inside `<!-- orchestrator -->` markers) and the VPS line in the GitHub section. Change the subagent line in "Working style" to: `general-purpose` (Sonnet) for building and `Explore` (Haiku) for broad searches; `security-reviewer` and `web-fetch` as before.
+   - With agy or Codex: keep the `<!-- claude-only -->` and `<!-- orchestrator -->` markers; `sync-agents.js` uses them. Otherwise remove them.
+   - Remove "Shell on Windows" without a Windows machine, and the RTK line without RTK. Keep it under about 50 lines. On merge, keep the user's line where two lines cover the same topic.
 
-3. **Rules:** copy `coding-style.md`, `git-workflow.md` and the scoped rules that match the stack into `~/.claude/rules/`. Do not copy a rule for a stack the user does not use. Then go through each copied rule:
-   - Search it for the author's specifics and replace them with the user's tools, or remove them: `OpenBao`, `Dokploy`, `Traefik`, `Cloudflare`, `Ktor`, `Motor`, `PyMongo`, `Pydantic`, `discord`, `Gradle`, `eclipse-temurin`, `Testcontainers`, `Scrapling`, `chrome-devtools`, `kotlinx`, `Kotlin/JS`.
-   - `git-workflow.md` mentions the `/ship` skill. Keep that exception only if the plugin is installed.
-   - `docker.md` has a section "Dokploy and Traefik". Rewrite it for the user's deploy target, or remove it.
-   - `ui-design.md` has Kotlin paths in its `paths:` list and a Kotlin section. Remove both if the user has no Kotlin web code.
-   - `web-research.md` is built around a self-hosted Scrapling MCP server. Copy it only if the user has a similar fetch MCP server, and rename the tools in it.
-   - Keep the `paths:` frontmatter, so the rule loads only for matching files.
-   - **New stack rule** (for example `go.md`, `postgres.md`): write it in the shape of `python.md` or `kotlin.md`: a `paths:` list for that stack's files, then short sections for structure, error handling, concurrency, data access, tooling (formatter, linter, test runner). Keep it under about 80 lines. Show it to the user.
+3. **Rules** into `<source>/rules/`: `coding-style.md`, `git-workflow.md` and the scoped rules for the stack. In each copied rule, replace or remove the author's specifics (`OpenBao`, `Dokploy`, `Traefik`, `Cloudflare`, `Ktor`, `Motor`, `PyMongo`, `Gradle`, `Testcontainers`, `Scrapling`, `chrome-devtools`). Rewrite the "Dokploy and Traefik" section of `docker.md` for their deploy target. Copy `web-research.md` only if they have a similar fetch MCP server. Keep the `paths:` frontmatter. A new stack rule follows the shape of `python.md`, under about 80 lines; show it to the user.
 
-4. **`settings.json`:** start from `setup/settings.json`, and go through it key by key. Write the merge as one small `node` script that reads both files and writes the result, so it can be shown and run again.
-   - `permissions.deny` and `permissions.ask`: keep them. Remove the `PowerShell(...)` entries if the user has no Windows machine. Replace the entries for tools the user does not have with the same rules for their tools: OpenBao (`bao *`, `~/.vault-token`) → their secret manager (`vault`, `op`, `doppler`), `mongosh` → their database shell (`psql`, `mysql`). Remove the `~/.paseo/**` deny and the `mcp__paseo__*` asks only if the user will never use Paseo (they cost nothing).
-   - `permissions.allow`: remove entries for tools the user does not have (`gradle`, `uv`, `ruff`, `ktlint`, ...). Add read-only and routine commands of their stack (for Go: `go build`, `go test`, `go vet`, `gofmt -l`). Keep `WebFetch` domains only for docs they use.
-   - `autoMode.environment`: rewrite every line except `$defaults` with the user's facts (GitHub account, secret manager, deploy targets, sensitive hosts, trusted services). Drop lines about MCP servers and hosts they do not have (Scrapling, chrome-devtools, Paseo, the VPS).
-   - `enabledPlugins`: keep `veqzo-setup@veqzo` and `context7@claude-plugins-official`. Keep only the LSP plugins for their languages (`kotlin-lsp`, `pyright-lsp`, `typescript-lsp`, `rust-analyzer-lsp`). For other languages, look for an LSP plugin in the `claude-plugins-official` marketplace (`/plugin` in Claude Code, or its repo `anthropics/claude-plugins-official`), and offer it if one exists. Ask about `chrome-devtools-mcp` (needs local Chrome and a dev server). Keep `extraKnownMarketplaces`.
-   - `env`: keep the telemetry switches and the auto compact values. Never put a secret here.
-   - `attribution` is set to empty strings, so Claude adds no `Co-Authored-By` line to commits and PRs. Ask the user what they want.
-   - `model`, `modelSettings` (effort per model), `theme`, `autoUpdatesChannel`: ask, or keep.
-   - On merge: union the permission lists (a rule in the user's `deny` wins over this setup's `allow`), keep the user's own keys, ask on each conflicting value.
-   - Validate the result: `node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" <path>`.
+4. **`settings.json`** (Claude Code only): start from `setup/settings.json` and write the merge as one small `node` script that reads both files and writes the result.
+   - `permissions`: keep `deny` and `ask`. Remove `PowerShell(...)` entries without Windows. Swap tools the user does not have for theirs (`bao` → `vault`/`op`/`doppler`, `mongosh` → `psql`). In `allow`, drop tools they do not have and add the routine commands of their stack.
+   - Tracker: the setup allows issue writes (`gh issue create|edit|comment|close`, `gh label create`) without a prompt. For GitLab, add the `glab issue` equivalents. Ask if they want that, or move them to `ask`.
+   - `autoMode.environment`: rewrite every line except `$defaults` with the user's facts.
+   - `enabledPlugins`: `signalbox@veqzo`, `context7@claude-plugins-official`, and the LSP plugins for their languages.
+   - **Subagent guard without Paseo:** copy `setup/scripts/hooks/agent-guard.no-paseo.json` to `<source>/agent-guard.json` and set `env.AGENT_GUARD_CONFIG` to its absolute path. With Paseo, set nothing; the plugin uses its own `agent-guard.json`.
+   - `attribution`, `model`, `theme`: ask, or keep. Never put a secret into `env`.
+   - Validate: `node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" <path>`.
 
-5. **Sync (optional):** only if the user wants it and has, or creates, a **private** GitHub repo for it.
-   - Copy `setup/scripts/hooks/sync.sh`, `push.sh`, `secret-gate.js` to `~/.claude/scripts/hooks/` and `setup/scripts/lib/secret-scan.js` to `~/.claude/scripts/lib/`.
-   - Copy `setup/claude-dir.gitignore` to `~/.claude/.gitignore`. It is a whitelist: everything is ignored except the listed config. Remove entries the user does not need (`_archive/`, `mods/`, `.github/`, `paseo/`, `docker/` without Paseo), and add their own folders. Without this file, `push.sh` would push credentials and history.
-   - Merge the `hooks` block of `setup/settings.sync-hooks.json` into `~/.claude/settings.json`, and set `env.CLAUDE_CONFIG_REPO` to `<owner>/<repo>` of their private repo. `CLAUDE_CONFIG_BRANCH` overrides the branch `master`.
-   - First push: `git -C ~/.claude init -b master`, add the remote, `git add -A`, run `node ~/.claude/scripts/hooks/secret-gate.js` from inside `~/.claude` (it must exit 0), show `git status` to the user, commit, push.
-   - On a second machine, the user runs `CLAUDE_CONFIG_REPO=<owner>/<repo> bash ~/.claude/scripts/hooks/sync.sh` once (from Git Bash on Windows).
+5. **agy** (when agy is in play):
+   - Copy into the source folder: `setup/scripts/` (hooks, lib, agents) and every folder of `plugin/skills/` into `<source>/skills/`, with its `LICENSE` and `THIRD_PARTY_NOTICES.md`. In Claude-plus-agy setups the source folder is `~/.claude`, and the plugin already has the skills; copy them anyway, because agy reads skills from the source folder.
+   - If the source folder is not `~/.claude`, set `AGENT_SOURCE_DIR` to its absolute path for the user: on Windows `setx AGENT_SOURCE_DIR "<path>"`; on macOS and Linux an `export` line in the shell profile. Show the line before you write it.
+   - Run `node <source>/scripts/agents/sync-agents.js --only agy --dry-run`, show the output, then run it without `--dry-run`. It writes `~/.gemini/config/AGENTS.md`, `rules/`, skill links and `hooks.json`.
 
-6. **Paseo (optional):** only if the user chose it in step 4. Ask again before you start, because it installs more tools and signs in more accounts.
-   - Tell the user first: running the Antigravity CLI (agy) inside a third-party tool such as Paseo, and switching between Google accounts, can break Google's terms for consumer plans and can get an account banned. Let the user decide. They can also use Paseo with Claude Code only.
-   - Follow `docs/paseo.md` for the host they want (Windows PC or VPS). Copy `setup/paseo/`, `setup/scripts/paseo/`, `setup/scripts/setup/` and `setup/scripts/agents/` into `~/.claude` with the same paths.
-   - Replace the author's values in `setup/paseo/` (hosts, accounts, caps, ntfy topic) with the user's. Never write a token into these files; `build-config.js` keeps the secrets of the existing `~/.paseo/config.json`.
-   - The user signs in to Paseo, Claude Code and agy themselves. Do not handle their tokens.
-   - Run `node ~/.claude/scripts/setup/apply.js --host windows-pc --dry-run` (or `--host macbook`) first and show the output. Run it without `--dry-run` only after the user agrees, and after they quit Paseo.
+6. **Codex** (optional): `node <source>/scripts/agents/sync-agents.js --only codex --dry-run`, then without `--dry-run`. Skills with `disable-model-invocation: true` are left out. Hooks and permissions do not exist in Codex in the same form; say so in the report.
 
-7. **Issue workflow (optional):** only if the user chose it in step 4.
-   - The skills come with the plugin. Nothing to copy.
-   - Tell the user to run `/setup-matt-pocock-skills` once in each repo where they want the workflow. It records the issue tracker, the triage labels (`ready-for-agent`, `ready-for-human`, `needs-triage`, `needs-info`) and the doc layout.
-   - Without Paseo, `/implement-spec` uses Claude subagents. Tell the user that this costs Claude quota.
-   - With Paseo, suggest `/worktree-setup` per repo, so each worker worktree installs dependencies and has a `check` script.
-   - `setup/settings.json` allows issue writes (`gh issue create|edit|comment|close`, `gh label create`) without a prompt, because the workflow keeps its state in tickets. Ask the user if they want that, or move them to `ask`.
+7. **Paseo** (only with Paseo; ask again before you start, because it installs tools and signs in accounts):
+   - Copy `setup/paseo/`, `setup/scripts/paseo/` and `setup/scripts/setup/` into the source folder with the same paths. Replace the author's values in `paseo/hosts/` and the caps with the user's. Never write a token into these files.
+   - Build with the preset from step 4: `node <source>/scripts/paseo/build-config.js --host <host> --preset <preset> --dry-run`. Show the output. Set `PASEO_CONFIG_PRESET` (and `PASEO_CONFIG_HOST`) for the user, the same way as `AGENT_SOURCE_DIR`.
+   - Apply only after the user quits Paseo and agrees: `node <source>/scripts/setup/apply.js --host <host>`. A one-provider preset also writes the agent-policy settings with the fallback off.
+   - In Paseo, the user turns on plugin execution in **Settings → Plugins** and enables **agent-policy**. The user signs in to Paseo, Claude Code and agy themselves.
+   - **VPS:** follow `setup/docker/paseo-vps/README.md`. Set `INSTALL_CLAUDE` and `INSTALL_AGY` for the preset (`claude-only`: `INSTALL_AGY=false`; `agy-only`: `INSTALL_CLAUDE=false`). Dokploy passes them to the image build through `compose.yaml`.
 
-### Step 8: Install for Codex (optional)
+8. **Tracker and workflow:** `/setup-matt-pocock-skills` is a manual skill, so you cannot start it as a command. Read `plugin/skills/setup-matt-pocock-skills/SKILL.md` (with the templates next to it) and follow it in each project from step 5, with the tracker answer filled in. It writes `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` and `docs/agents/domain.md`, and creates the labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix`. With Paseo, also follow `plugin/skills/worktree-setup/SKILL.md` per project, so each worker worktree installs dependencies and has a `check` script.
 
-If `codex` is not installed, ask whether to write the files anyway.
+9. **Machine sync** (optional): copy `setup/scripts/hooks/sync.sh`, `push.sh`, `secret-gate.js` and `setup/scripts/lib/secret-scan.js` into the source folder. Copy `setup/claude-dir.gitignore` to `<source>/.gitignore`. It is a whitelist; without it `push.sh` would push credentials and history. Add `paseo/` and `docker/` only with Paseo. Merge the `hooks` block of `setup/settings.sync-hooks.json` into `settings.json` and set `env.CLAUDE_CONFIG_REPO`. For agy only, the sync hooks do not run by themselves; tell the user to run `bash <source>/scripts/hooks/sync.sh` before a session. First push: `git init -b master`, add the remote, `git add -A`, run `node scripts/hooks/secret-gate.js` inside the source folder (it must exit 0), show `git status`, commit, push.
 
-1. **Skills:** copy each folder from `plugin/skills/` to `~/.agents/skills/` (the current user skills folder; `~/.codex/skills/` is the old one). Keep each folder whole, with its `LICENSE`, its scripts and, where there is one, its `agents/openai.yaml` (only some skills have one). Do not copy the skills with `disable-model-invocation: true` in their frontmatter (`ship`, `release`, `open-source`, `handoff`, `implement`, `implement-spec`, `to-spec`, `to-tickets`, `triage`, `retro`, `grill-with-docs`, `improve-codebase-architecture`, `setup-matt-pocock-skills`): they are manual-only in Claude Code, and Codex may not honor that. Check the frontmatter, the list can change. If a folder with the same name exists, ask before you replace it. Also copy `plugin/skills/THIRD_PARTY_NOTICES.md` next to them.
-2. **`AGENTS.md`:** write `~/.codex/AGENTS.md` from the same preferences as `CLAUDE.md`. If one exists, merge the same way as `CLAUDE.md` in step 7.2. Codex has no `paths:`-scoped rules, so add a short section per stack with the most important points from the matching rules. Keep it short. Leave out Claude-only parts (hooks, permissions, plugins, subagent models).
-3. Alternative: if the user installed the sync scripts, `node ~/.claude/scripts/agents/sync-agents.js --only codex` does steps 8.1 and 8.2 from `~/.claude`. Run it with the user's approval, and show what it wrote.
-4. Hooks, permissions, the plugin and the band do not exist in Codex in the same form. Say so in the report.
+10. **Write `.signalbox.json`** into the source folder:
+    ```json
+    {
+      "version": 1,
+      "commit": "<git -C <clone> rev-parse HEAD>",
+      "installedAt": "<ISO time>",
+      "sourceDir": "<absolute path>",
+      "preset": "both | claude-only | agy-only | none",
+      "agents": { "claude": true, "agy": true, "codex": false },
+      "paseo": { "hosts": ["windows-pc"], "vps": false },
+      "tracker": "github | gitlab | local",
+      "projects": ["<absolute path>"],
+      "stack": { "rules": ["python.md", "security.md", "testing.md"] },
+      "sync": { "repo": "<owner>/<name>", "pullOnly": false }
+    }
+    ```
+    No secrets, no tokens. It is not synced (the whitelist `.gitignore` leaves it out), because hosts differ per machine.
 
 ### Step 9: Verify
 
-- `claude plugin list` shows `veqzo-setup@veqzo` as enabled.
 - Every JSON file you wrote parses.
-- The guard works. This prints `2`. The plugin hooks are not active in the session that installed them, so you can run it. If a guard blocks it, ask the user to run it in a normal terminal:
+- Claude Code: `claude plugin list` shows `signalbox@veqzo` enabled and no `veqzo-setup@veqzo`. The guard blocks a force push (prints `2`); if a guard stops you, ask the user to run it in a normal terminal:
   ```
   node -e "const { spawnSync } = require('child_process'); const command = 'git push --' + 'force'; const r = spawnSync('node', [process.argv[1]], { input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8' }); console.log(r.status)" <plugin-folder>/scripts/hooks/bash-guard.js
   ```
-  `<plugin-folder>` is the `installPath` of `veqzo-setup@veqzo` in `~/.claude/plugins/installed_plugins.json`.
-- `claude plugin details veqzo-setup@veqzo` lists 26 skills plus `verify`, 1 agent and 2 hook events (`PreToolUse` with two matchers, `PostToolUse`).
-- Every rule you wrote has valid frontmatter (`paths:` is a YAML list of quoted globs), and `CLAUDE.md` is under about 50 lines.
-- Tell the user to restart Claude Code, then check `/skills`, `/agents`, `/verify` and `/hooks`. Rules with `paths:` load only when Claude reads a matching file.
-- If sync is on: `git -C ~/.claude status` shows no credentials, history or `projects/` as tracked or staged.
-- If Paseo is on: `paseo --version` works, and the profiles from `docs/paseo.md` show up in Paseo.
+  `<plugin-folder>` is the `installPath` of `signalbox@veqzo` in `~/.claude/plugins/installed_plugins.json`.
+- Without Paseo: the subagent guard allows `general-purpose` and pins it to Sonnet:
+  ```
+  node -e "const { spawnSync } = require('child_process'); const r = spawnSync('node', [process.argv[1]], { input: JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'general-purpose' } }), encoding: 'utf8', env: { ...process.env, AGENT_GUARD_CONFIG: process.argv[2] } }); console.log(r.stdout)" <plugin-folder>/scripts/hooks/agent-guard.js <source>/agent-guard.json
+  ```
+- agy: `~/.gemini/config/AGENTS.md` starts with the sync marker, and `~/.gemini/config/hooks.json` points into the source folder.
+- Paseo: `build-config.js --check` exits 0 after the apply, and the profiles show up in Paseo with the preset's provider.
+- Tracker: `docs/agents/issue-tracker.md` exists in each chosen project; for GitHub, `gh label list` shows the five labels.
+- Sync: `git -C <source> status` shows no credentials, history or `projects/` as tracked or staged.
+- Tell the user to restart their agents. Rules with `paths:` load only when the agent reads a matching file.
 
 ### Step 10: Report
 
 Tell the user:
 
-- What you installed and changed, file by file.
+- The preset, and what you installed and changed, file by file.
 - What you skipped, and why.
-- The backup path, and how to roll back: restore the backup folder, then `claude plugin uninstall veqzo-setup@veqzo`.
-- How to update: `claude plugin marketplace update veqzo` and `claude plugin update veqzo-setup@veqzo`, or `/plugin` in Claude Code. `CLAUDE.md`, rules and settings are now theirs and do not update.
-- That the skills belong to their authors (see `plugin/skills/THIRD_PARTY_NOTICES.md`), and that this setup is not affiliated with Anthropic, Google or Paseo.
+- The backup path, and how to roll back: restore the backup, then `claude plugin uninstall signalbox@veqzo` and, for agy, run `sync-agents.js --only agy` again from the restored source folder.
+- How to update: run this file again. It finds `.signalbox.json` and offers an update. The plugin also updates with `claude plugin marketplace update veqzo` and `claude plugin update signalbox@veqzo`.
+- How to start: `/grill-with-docs` or `/to-spec` in a project, then `/to-tickets` and `/implement-spec`. See `docs/workflow.md`.
+- That the skills belong to their authors (`plugin/skills/THIRD_PARTY_NOTICES.md`), and that this setup is not affiliated with Anthropic, Google or Paseo.
 
-Delete the temporary clone from step 1 at the end, but only if you made it.
+Delete the temporary clone from step 2 at the end, but only if you made it.
