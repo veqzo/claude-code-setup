@@ -6,7 +6,7 @@
 The repo has two parts:
 
 - [`plugin/`](../plugin) is the plugin `signalbox` (marketplace `veqzo`): skills, the subagent, `/verify`, the hooks and the status band. `claude plugin install` installs it, and it updates itself.
-- [`setup/`](../setup) is what goes into `~/.claude` and becomes yours after the install: `CLAUDE.md`, rules, `settings.json`, the agent sync, the Paseo setup and the optional sync hooks. A plugin cannot ship rules, permissions or auto mode settings, so these are separate. The files keep their paths relative to `~/.claude`, because the scripts resolve paths from there.
+- [`setup/`](../setup) is what goes into the source folder (`~/.claude` by default, or `AGENT_SOURCE_DIR`) and becomes yours after the install: `CLAUDE.md`, rules, `settings.json`, the agent sync, the Paseo setup and the optional sync hooks. A plugin cannot ship rules, permissions or auto mode settings, so these are separate. The files keep their paths relative to that folder, because the scripts resolve paths from there.
 
 ## CLAUDE.md
 
@@ -154,7 +154,7 @@ Runs only when the project clearly uses the tool. It never uses the network (no 
 
 They log to `sync-hook.log` and always exit `0`.
 
-- `sync.sh`: clones the repo if `~/.claude/.git` is missing (SSH, then HTTPS). Otherwise `fetch` and `pull --ff-only --autostash` on `master`. On any other branch it does nothing, so a review branch never moves under you.
+- `sync.sh`: clones the repo if `<source>/.git` is missing (`~/.claude` by default, or `AGENT_SOURCE_DIR`; SSH, then HTTPS). Otherwise `fetch` and `pull --ff-only --autostash` on `master`. On any other branch it does nothing, so a review branch never moves under you.
 - `push.sh`: stops at once on another branch, while `index.lock` exists, and in cloud sessions. Otherwise `git add -A` (bounded by the whitelist `.gitignore`), then `secret-gate.js`, commit `auto-sync from <host> (<date>)`, push. On a failure: `pull --rebase --autostash` and one retry.
 - `secret-gate.js`: runs the same scanner on the staged diff. On a finding or an internal error it exits `1`, `push.sh` unstages everything and skips the sync. Unlike `bash-guard.js` it fails closed, because the auto-sync commit would otherwise skip the scan.
 
@@ -225,9 +225,9 @@ All except this plugin come from `anthropics/claude-plugins-official`. Other MCP
 
 | Script | What it does |
 |---|---|
-| [`sync-agents.js`](../setup/scripts/agents/sync-agents.js) | Writes `CLAUDE.md`, rules, skills, hooks and agents from `~/.claude` into the agy (`~/.gemini/config/`) and Codex (`~/.codex/`) formats. `--only agy` or `--only codex` limits it. Drops `claude-only` blocks, keeps `orchestrator` blocks for agy. Stops when an agy file is over 24,000 bytes. |
+| [`sync-agents.js`](../setup/scripts/agents/sync-agents.js) | Writes `CLAUDE.md`, rules, skills, hooks and agents from `AGENT_SOURCE_DIR` (default `~/.claude`) into the agy (`~/.gemini/config/`) and Codex (`~/.codex/`) formats. `--only agy` or `--only codex` limits it. Drops `claude-only` blocks, keeps `orchestrator` blocks for agy. Stops when an agy file is over 24,000 bytes. |
 | [`agy-extra.md`](../setup/scripts/agents/agy-extra.md), [`codex-extra.md`](../setup/scripts/agents/codex-extra.md) | Extra text per tool. For agy: the worker contract, the `STATUS:` format and a table that maps Claude tools to agy (Skill tool → read the skill file). |
-| [`apply.js`](../setup/scripts/setup/apply.js) | One run per machine: pull `~/.claude`, run the agent sync, rebuild the Paseo config when it is stale (`--host windows-pc` or `macbook`). `--dry-run` shows a preview. Waits until you quit Paseo before it writes. |
+| [`apply.js`](../setup/scripts/setup/apply.js) | One run per machine: pull `~/.claude`, run the agent sync, rebuild the Paseo config when it is stale (`--host windows-pc` or `macbook`, `--preset` or `PASEO_CONFIG_PRESET`). `--dry-run` shows a preview. Waits until you quit Paseo before it writes. |
 | [`build-config.js`](../setup/scripts/paseo/build-config.js) | Merges the JSONC sources, validates them against the pinned schema, keeps local secrets of the old file, writes `~/.paseo/config.json` |
 | [`apply.sh`](../setup/docker/paseo-vps/apply.sh) | The same for the VPS container. Runs on the VPS host and asks before it restarts the container. |
 

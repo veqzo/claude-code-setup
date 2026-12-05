@@ -71,12 +71,14 @@ The plugin needs no configuration. The optional scripts in `setup/` read these e
 | Name | Required | Default | Description |
 | --- | --- | --- | --- |
 | `AGENT_SOURCE_DIR` | No | `~/.claude` | Folder with the rules, skills and guards. agy-only setups use `~/signalbox`. |
+| `AGENT_GUARD_CONFIG` | No | `agent-guard.json` next to the hook | Policy file path for `agent-guard.js`. Set to `agent-guard.no-paseo.json` when you do not use Paseo. |
 | `CLAUDE_CONFIG_REPO` | For sync | — | `owner/name` of your private config repo. `sync.sh` needs it for the first clone on a new machine. |
 | `CLAUDE_CONFIG_BRANCH` | No | `master` | The only branch on which the sync hooks pull and push |
 | `CLAUDE_CONFIG_PULL_ONLY` | No | — | `true` makes the machine pull only and never push (the VPS host uses this) |
 | `CLAUDE_CONFIG_TOKEN` | No | — | Read-only token for the config repo in Claude Code cloud sessions |
 | `AGENT_FORMAT_TRUSTED_ROOTS` | No | — | Folders where `format-on-edit.js` may run a local `prettier` for agents other than Claude |
 | `PASEO_CONFIG_HOST` | No | — | Default `--host` for `build-config.js` (`windows-pc`, `macbook`, `vps`) |
+| `PASEO_CONFIG_PRESET` | No | `both` | Default `--preset` for `build-config.js`, `apply.js` and VPS `apply.sh` (`both`, `claude-only`, `agy-only`). |
 | `PASEO_HEALTH_URL` | No | `http://127.0.0.1:6767/api/health` | Health endpoint that `apply.js` checks before it writes the Paseo config |
 
 The Paseo preset (`both`, `claude-only`, `agy-only`) selects the profiles, the fallback and the CLIs in the VPS image. See [docs/paseo.md](docs/paseo.md). The VPS host has its own variables (GitHub tokens, ntfy, limits). See [`setup/docker/paseo-vps/.env.example`](setup/docker/paseo-vps/.env.example).

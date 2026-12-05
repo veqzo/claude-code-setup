@@ -54,7 +54,7 @@ When the command contains `git ... commit`, the guard works out what is about to
 
 Only added lines are scanned, so old content and deleted lines are ignored. The scanner lives in [`plugin/scripts/lib/secret-scan.js`](../plugin/scripts/lib/secret-scan.js) and looks for:
 
-- AWS access key IDs, GitHub tokens, Anthropic and OpenAI style keys, Slack tokens, Google API keys, Discord bot tokens and Phase tokens
+- AWS access key IDs, GitHub tokens, Anthropic and OpenAI style keys, Slack tokens, Google API keys, Discord bot tokens, OpenBao and Phase tokens
 - private key blocks
 - database connection strings that carry a username and password (MongoDB, PostgreSQL, MySQL, Redis and AMQP URLs)
 - hardcoded assignments such as `password = "..."` or `api_key: "..."`, skipping obvious placeholders (`example`, `changeme`, `<your-key>`, `${VAR}`, `process.env`)
@@ -74,7 +74,7 @@ The image is rendered from a real run. This is the full text of the commit case,
 $ git commit -m "add config"
 Blocked by bash-guard: possible secrets in the changes to be committed (values are not shown):
   - config.py:1  GitHub token
-Remove them, load them from environment variables (Phase/.env), and rotate any secret that was ever pushed.
+Remove them, load them from environment variables (OpenBao/.env), and rotate any secret that was ever pushed.
 For an intentional test fixture, add the comment "secret-scan:allow" on that line.
 [exit 2]
 ```
