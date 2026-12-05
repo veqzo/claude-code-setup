@@ -1,7 +1,7 @@
 # The GitHub Issues workflow
 
 > [!NOTE]
-> Part of [claude-code-setup](../README.md). This page shows how a feature goes from an idea to a merged PR. The agents and hosts behind it are in [paseo.md](paseo.md). The skills are in [`plugin/skills/`](../plugin/skills).
+> Part of [signalbox](../README.md). This page shows how a feature goes from an idea to a merged PR. The agents and hosts behind it are in [paseo.md](paseo.md). The skills are in [`plugin/skills/`](../plugin/skills).
 
 Every piece of work lives in GitHub Issues. That is the main idea of this setup.
 

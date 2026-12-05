@@ -1,7 +1,7 @@
 # Paseo with Claude Code and the Antigravity CLI
 
 > [!NOTE]
-> Part of [claude-code-setup](../README.md). This page sets up the hosts and agents. The workflow that runs on them is in [workflow.md](workflow.md).
+> Part of [signalbox](../README.md). This page sets up the hosts and agents. The workflow that runs on them is in [workflow.md](workflow.md).
 
 [Paseo](https://paseo.sh) runs coding agents on a host and lets me control them from any device. I run two hosts: the Windows PC and a Docker container on a VPS. A MacBook config exists too. Paseo Desktop on the Mac, the iPhone and the iPad connects to the hosts through Paseo's end-to-end encrypted relay.
 
@@ -19,13 +19,31 @@ All files live under [`setup/`](../setup/) with the same paths they have in `~/.
 
 | Path | What it is |
 | --- | --- |
-| [`setup/paseo/`](../setup/paseo/) | Commented JSONC sources for `~/.paseo/config.json`: base config, one overlay per host, the pinned schema |
+| [`setup/paseo/`](../setup/paseo/) | Commented JSONC sources for `~/.paseo/config.json`: base config, one preset per provider setup, one overlay per host, the pinned schema |
 | [`setup/paseo/plugins/agent-policy/`](../setup/paseo/plugins/agent-policy/README.md) | Paseo plugin: caps, role-based fallback, worker guard, read-only approvals, ticket handoff, ntfy alerts |
 | [`setup/paseo/plugins/github-repo-access/`](../setup/paseo/plugins/github-repo-access/) | Paseo plugin: checks if the VPS token can read a repo |
 | [`setup/scripts/paseo/build-config.js`](../setup/scripts/paseo/build-config.js) | Builds and validates `~/.paseo/config.json` from the JSONC sources |
 | [`setup/scripts/setup/apply.js`](../setup/scripts/setup/apply.js) | One command per machine: pull `~/.claude`, sync the agents, rebuild the Paseo config |
 | [`setup/scripts/agents/`](../setup/scripts/agents/) | `sync-agents.js` and the agy worker contract |
 | [`setup/docker/paseo-vps/`](../setup/docker/paseo-vps/README.md) | Dockerfile, compose file, bootstrap and apply scripts for the VPS host |
+
+## Presets
+
+A preset fits the config to the providers you have. It sits between the base config and the host overlay.
+
+| Preset | Profiles | Fallback at a cap | VPS image |
+| --- | --- | --- | --- |
+| `both` (default) | Claude and agy, as in the table below | On: new agents move to the other provider | Claude Code and agy |
+| `claude-only` | Every profile on Claude: Opus for planning and hard work, Sonnet for normal work and reviews, Haiku for small work and search | Off: an agent at the cap waits | `INSTALL_AGY=false` |
+| `agy-only` | Every profile on agy (Gemini) | Off | `INSTALL_CLAUDE=false` |
+
+Pick it with `--preset` or `PASEO_CONFIG_PRESET`:
+
+```sh
+node ~/.claude/scripts/paseo/build-config.js --host windows-pc --preset claude-only --dry-run
+```
+
+A one-provider preset keeps the agent-policy caps and also writes the agent-policy settings with `providerMode` set to that provider and the fallback off. Going back to `both` sets `providerMode` to `auto` and turns the fallback on again. The profile ids stay the same in every preset, so skills and briefs work unchanged. Without Paseo, Claude Code uses its own subagents instead (see [INSTALL.md](../INSTALL.md), step 4).
 
 ## Accounts and cost
 
@@ -64,6 +82,8 @@ The workflow uses two roles, not two providers. All state lives in tickets and b
 | Orchestrator | Claude Opus, main session | Paseo `orchestrator` profile | Claude Opus, main session |
 | Workers | agy `implementer*` | agy `implementer*` | agent-policy swaps: implementer → Sonnet, explorer → Haiku |
 | Reviewer | `reviewer` | `reviewer` | `reviewer-claude` |
+
+This table is for the preset `both`. With a one-provider preset there is nothing to switch to, so agents wait for the cap to reset.
 
 I pick the orchestrator side by hand: I open the side that has quota. agent-policy's ntfy message tells me when Claude reaches its limit. For each **new** agent, agent-policy picks the provider.
 
@@ -125,7 +145,7 @@ The VPS host is a Docker container that I deploy with Dokploy. It has no domain,
 1. Create two fine-grained GitHub tokens with **Only select repositories** and keep them in your secret manager:
    - `GH_TOKEN`: **Contents** and **Pull requests** read and write for your project repos. Add **Issues** read and write, because workers comment on tickets. Do not include the config repo.
    - `CLAUDE_CONFIG_READ_TOKEN`: **Contents** read only for `<owner>/<config-repo>`. The container pulls settings, hooks and skills with it and can never push them.
-2. Create a Compose service in Dokploy from your config repo, branch `master`, path `docker/paseo-vps/compose.yaml`. Fill the variables from [`.env.example`](../setup/docker/paseo-vps/.env.example). Set no domain and no port. Make sure agent branches cannot trigger production deploys.
+2. Create a Compose service in Dokploy from your config repo, branch `master`, path `docker/paseo-vps/compose.yaml`. Fill the variables from [`.env.example`](../setup/docker/paseo-vps/.env.example). For a one-provider preset, set `INSTALL_AGY=false` (`claude-only`) or `INSTALL_CLAUDE=false` (`agy-only`); compose passes them to the image build. Set no domain and no port. Make sure agent branches cannot trigger production deploys.
 3. Deploy and wait for **healthy** (`docker inspect -f '{{.State.Health.Status}}' paseo`). Run the bootstrap once. It sets up `gh` for git, clones `~/.claude` with the read token and installs the agy rules, hooks and skills:
 
    ```sh
@@ -140,7 +160,7 @@ The VPS host is a Docker container that I deploy with Dokploy. It has no domain,
 
    It pulls `~/.claude` in the container and runs the agy sync. If the Paseo config is stale, it shows the changed keys and asks. Then it stops the container, writes the file from a one-off container without network, and starts it again. Always run the copy from the Dokploy checkout, never the one in the container volume, because agents can change the volume.
 
-5. Sign in to Claude Code with `docker exec -it --user paseo paseo claude` and `/login`. Sign in to agy with the Google account of this host:
+5. Sign in to the CLIs that the image has. Claude Code: `docker exec -it --user paseo paseo claude` and `/login`. Sign in to agy with the Google account of this host:
 
    ```sh
    docker exec -it --user paseo -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
@@ -174,12 +194,12 @@ The `setup` command runs when Paseo creates the worktree. The `check` script is 
 
 ## Paseo config
 
-Edit only the JSONC sources, never `~/.paseo/config.json`. `build-config.js` merges [`config.base.jsonc`](../setup/paseo/config.base.jsonc) with the host overlay (`windows-pc`, `macbook` or `vps`), validates the result against the [pinned schema](../setup/paseo/schema/paseo.config.v1.json), keeps the password hash, relay data and plugin approval of the old file, and saves it as `config.json.bak`. Commit and push the change, then run the apply script on each host.
+Edit only the JSONC sources, never `~/.paseo/config.json`. `build-config.js` merges [`config.base.jsonc`](../setup/paseo/config.base.jsonc) with the preset and then the host overlay (`windows-pc`, `macbook` or `vps`), validates the result against the [pinned schema](../setup/paseo/schema/paseo.config.v1.json), keeps the password hash, relay data and plugin approval of the old file, and saves it as `config.json.bak`. Commit and push the change, then run the apply script on each host.
 
 | Area | Setting |
 | --- | --- |
 | Daemon | `127.0.0.1:6767`, relay on, no proxy in front |
-| Profiles | The nine profiles above |
+| Profiles | The nine profiles above, with providers from the preset |
 | Worktrees | Paseo default path. Project setup comes from each project's `paseo.json` |
 | Runtime | The VPS turns off the web UI, dictation and voice mode |
 | MCP | Paseo MCP for orchestration is on. GitHub goes through `gh`, not an MCP server |

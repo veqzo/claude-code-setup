@@ -1,7 +1,7 @@
 # bash-guard.js
 
 > [!NOTE]
-> Part of [claude-code-setup](../README.md). The script is [`plugin/scripts/hooks/bash-guard.js`](../plugin/scripts/hooks/bash-guard.js), and the rest of the setup is described in the [reference](reference.md).
+> Part of [signalbox](../README.md). The script is [`plugin/scripts/hooks/bash-guard.js`](../plugin/scripts/hooks/bash-guard.js), and the rest of the setup is described in the [reference](reference.md).
 
 `bash-guard.js` is a `PreToolUse` hook. Claude Code runs it before every Bash or PowerShell command, and passes the command to it as JSON on stdin. If the script exits with `0`, the command goes ahead. If it exits with `2`, the command is blocked and whatever the script wrote to stderr is sent back to Claude, so it can change course instead of just failing.
 

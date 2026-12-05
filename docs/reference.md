@@ -5,7 +5,7 @@
 
 The repo has two parts:
 
-- [`plugin/`](../plugin) is the plugin `veqzo-setup` (marketplace `veqzo`): skills, the subagent, `/verify`, the hooks and the status band. `claude plugin install` installs it, and it updates itself.
+- [`plugin/`](../plugin) is the plugin `signalbox` (marketplace `veqzo`): skills, the subagent, `/verify`, the hooks and the status band. `claude plugin install` installs it, and it updates itself.
 - [`setup/`](../setup) is what goes into `~/.claude` and becomes yours after the install: `CLAUDE.md`, rules, `settings.json`, the agent sync, the Paseo setup and the optional sync hooks. A plugin cannot ship rules, permissions or auto mode settings, so these are separate. The files keep their paths relative to `~/.claude`, because the scripts resolve paths from there.
 
 ## CLAUDE.md
@@ -84,13 +84,13 @@ The Pocock skills are vendored from a pinned commit. Local changes are kept as p
 
 ## Agents
 
-In [`plugin/agents/`](../plugin/agents). With the plugin it shows up as `veqzo-setup:security-reviewer`.
+In [`plugin/agents/`](../plugin/agents). With the plugin it shows up as `signalbox:security-reviewer`.
 
 | Agent | Model | Tools | Use for |
 |---|---|---|---|
 | `security-reviewer` | opus | Read, Grep, Glob, Bash (no edits) | App checks plus an infrastructure checklist: Dockerfile, Compose, Traefik and Dokploy, MongoDB, OpenBao, Discord bots. Reports, never edits. |
 
-There are no other custom agents. Planning happens in plan mode, reading in the Paseo `explorer`, reviews in `/review` and the Paseo reviewers. `agent-guard.js` enforces this: `Explore` runs on Haiku, `security-reviewer` on Opus, `web-fetch` passes, and every other subagent type is denied with a hint to the Paseo profiles.
+There are no other custom agents. Planning happens in plan mode, reading in the Paseo `explorer`, reviews in `/review` and the Paseo reviewers. `agent-guard.js` enforces this: `Explore` runs on Haiku, `security-reviewer` on Opus, `web-fetch` passes, and every other subagent type is denied with a hint to the Paseo profiles. Without Paseo, the no-Paseo policy also allows `general-purpose` on Sonnet.
 
 ## Commands
 
@@ -127,14 +127,17 @@ The patterns live in `plugin/scripts/lib/danger-patterns.js` and `secret-scan.js
 
 ### `agent-guard.js`
 
-| Subagent type | Decision |
-|---|---|
-| `Explore` | allowed, model set to `haiku` |
-| `security-reviewer` | allowed, model set to `opus` |
-| `web-fetch` | allowed unchanged |
-| anything else | denied, with a hint to use a Paseo profile instead |
+The policy comes from a JSON file next to the script. `AGENT_GUARD_CONFIG` points to another file. A missing or broken file gives the strict policy of `agent-guard.json`.
 
-Change the two lists at the top of the script if your `CLAUDE.md` allows other agents.
+| Subagent type | `agent-guard.json` (with Paseo) | `agent-guard.no-paseo.json` |
+|---|---|---|
+| `Explore` | allowed, model set to `haiku` | allowed, model set to `haiku` |
+| `general-purpose` | denied | allowed, model set to `sonnet` |
+| `security-reviewer` | allowed, model set to `opus` | allowed, model set to `opus` |
+| `web-fetch` | allowed unchanged | allowed unchanged |
+| anything else | denied, with a hint to use a Paseo profile | denied, with the deny hint from the file |
+
+The file has `models` (subagent type → model alias), `pass` (types that pass unchanged) and an optional `rule` (the deny hint). To allow other agents, copy a file, change it, and set `AGENT_GUARD_CONFIG` to its absolute path in the `env` block of `settings.json`.
 
 ### `format-on-edit.js`
 
@@ -155,7 +158,7 @@ They log to `sync-hook.log` and always exit `0`.
 - `push.sh`: stops at once on another branch, while `index.lock` exists, and in cloud sessions. Otherwise `git add -A` (bounded by the whitelist `.gitignore`), then `secret-gate.js`, commit `auto-sync from <host> (<date>)`, push. On a failure: `pull --rebase --autostash` and one retry.
 - `secret-gate.js`: runs the same scanner on the staged diff. On a finding or an internal error it exits `1`, `push.sh` unstages everything and skips the sync. Unlike `bash-guard.js` it fails closed, because the auto-sync commit would otherwise skip the scan.
 
-The scripts carry no repo name. `sync.sh` reads `CLAUDE_CONFIG_REPO` (`owner/name`) from the `env` block of `settings.json` for the first clone. `CLAUDE_CONFIG_BRANCH` changes the branch. Use a **private** repo and keep the whitelist [`claude-dir.gitignore`](../setup/claude-dir.gitignore). [INSTALL.md](../INSTALL.md) step 7.5 sets it up.
+The scripts carry no repo name. `sync.sh` reads `CLAUDE_CONFIG_REPO` (`owner/name`) from the `env` block of `settings.json` for the first clone. `CLAUDE_CONFIG_BRANCH` changes the branch. Use a **private** repo and keep the whitelist [`claude-dir.gitignore`](../setup/claude-dir.gitignore). [INSTALL.md](../INSTALL.md) step 8.9 sets it up.
 
 ### The status band
 
@@ -197,7 +200,7 @@ Broad rules such as `python *`, `node *`, `npx *` and `gh:*` are deliberately ab
 | `kotlin-lsp`, `pyright-lsp`, `typescript-lsp`, `rust-analyzer-lsp` | Language servers for the stacks. They cost no context. |
 | `context7` | Current library docs instead of answers from memory |
 | `chrome-devtools-mcp` | Screenshots and debugging of local dev servers, used by `ui-design.md` |
-| `veqzo-setup` | This plugin |
+| `signalbox` | This plugin |
 
 All except this plugin come from `anthropics/claude-plugins-official`. Other MCP servers: a self-hosted Scrapling server for blocked pages, and the Paseo MCP inside Paseo sessions. GitHub goes through `gh`, not an MCP server. `disableClaudeAiConnectors` is `true`.
 
@@ -252,14 +255,14 @@ The weekly GitHub Action pushes the result to a branch and opens a PR. Nothing r
 
 ## Setting up a new machine
 
-The easy way: give [INSTALL.md](../INSTALL.md) to Claude Code. By hand:
+The easy way: give [INSTALL.md](../INSTALL.md) to Claude Code or agy. By hand:
 
 1. Install Git, Node.js and Claude Code. On Windows, install Git for Windows so `bash` is Git Bash and not the WSL stub.
-2. Install the plugin: `claude plugin marketplace add veqzo/claude-code-setup`, then `claude plugin install veqzo-setup@veqzo`.
+2. Install the plugin: `claude plugin marketplace add veqzo/signalbox`, then `claude plugin install signalbox@veqzo`.
 3. Copy `setup/CLAUDE.md`, the rules you want and `setup/settings.json` into `~/.claude`. Replace my stack, accounts and hosts with yours, `autoMode.environment` first.
 4. For formatting, install the tools the hook uses: `ruff`, `ktlint`, `rustfmt`, and `prettier` in each frontend project.
 5. For the issue workflow, run `/setup-matt-pocock-skills` in each repo.
-6. Optional sync: [INSTALL.md](../INSTALL.md) step 7.5. Optional Paseo: [paseo.md](paseo.md).
+6. Optional sync: [INSTALL.md](../INSTALL.md) step 8.9. Optional Paseo: [paseo.md](paseo.md).
 7. Optional Scrapling MCP. User-scope servers live in `~/.claude.json`, which is not synced. Pass a token through an environment variable, never inline:
    ```sh
    claude mcp add --scope user --transport http scrapling https://<your-scrapling-host>/mcp
@@ -269,7 +272,7 @@ The easy way: give [INSTALL.md](../INSTALL.md) to Claude Code. By hand:
 
 - **New rule:** `rules/<name>.md` with a `paths:` list in the frontmatter. Quote the globs and use a YAML list. A rule without `paths:` is always loaded, so keep those few and short.
 - **New skill:** `skills/<name>/SKILL.md` with `name` and `description`, plus a `LICENSE`. Run `sync-agents.js` so agy and Codex get it.
-- **New agent:** `agents/<name>.md` with `name` equal to the file name, a one-sentence `description` (always loaded), `tools`, and `model` as an alias. Add it to `agent-guard.js`.
+- **New agent:** `agents/<name>.md` with `name` equal to the file name, a one-sentence `description` (always loaded), `tools`, and `model` as an alias. Add it to `agent-guard.json` (and `agent-guard.no-paseo.json`).
 - **New permission:** add it to the right list. `deny` and `ask` beat `allow`. Prefer specific patterns over `tool *`.
 - **New hook:** a Node script that reads its input through `hook-io.js`, exits `2` to block and never throws. Register it with `${CLAUDE_PLUGIN_ROOT}` in the plugin. Test it with a sample payload first.
 - **Paseo change:** edit the JSONC sources, never `~/.paseo/config.json`, then run the apply script on each host.
@@ -290,6 +293,6 @@ The easy way: give [INSTALL.md](../INSTALL.md) to Claude Code. By hand:
 - One file: `git -C ~/.claude checkout HEAD -- <path>`.
 - Stop all automation: `"disableAllHooks": true` in `settings.json`.
 - Turn off one plugin: set its `enabledPlugins` entry to `false`.
-- Remove the plugin: `claude plugin uninstall veqzo-setup@veqzo`.
+- Remove the plugin: `claude plugin uninstall signalbox@veqzo`.
 - Undo an install from [INSTALL.md](../INSTALL.md): restore the `~/.claude.backup-<date>` folder.
 - Paseo config: `build-config.js` keeps the previous file as `~/.paseo/config.json.bak`.
