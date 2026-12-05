@@ -238,6 +238,31 @@ function writeAtomic(target, text) {
   fs.renameSync(temp, target)
 }
 
+/**
+ * Moves per-host plugin settings from legacy `quota-guard` to `agent-policy`.
+ * Never overwrites existing `agent-policy` settings, and always removes the old entry.
+ */
+function migratePluginSettings(paseoHome) {
+  const settingsRoot = path.join(paseoHome, 'plugin-settings')
+  const oldDir = path.join(settingsRoot, 'quota-guard')
+  const oldFile = path.join(oldDir, 'quota-guard.json')
+  if (!fs.existsSync(oldFile)) return false
+
+  const newDir = path.join(settingsRoot, 'agent-policy')
+  const newFile = path.join(newDir, 'agent-policy.json')
+  if (!fs.existsSync(newFile)) {
+    fs.mkdirSync(newDir, { recursive: true })
+    fs.copyFileSync(oldFile, newFile)
+  }
+  fs.unlinkSync(oldFile)
+  try {
+    if (fs.readdirSync(oldDir).length === 0) fs.rmdirSync(oldDir)
+  } catch {
+    // Ignore if the legacy folder was already removed or has unrelated files.
+  }
+  return true
+}
+
 function main(argv = process.argv.slice(2)) {
   const { values } = parseArgs({
     args: argv,
@@ -263,10 +288,13 @@ function main(argv = process.argv.slice(2)) {
   const lines = [`Paseo config for host "${values.host}": ${target}`]
   lines.push(changes.length ? `Changed keys (${changes.length}):\n${changes.map((key) => `  ${key}`).join('\n')}` : 'No changes.')
   if (removed.length) lines.push(`Removed profiles: ${removed.join(', ')}`)
-  if (config.pluginsEnabled !== true) lines.push('Note: pluginsEnabled is off, so the quota-guard plugin does not load. Turn it on yourself in Settings > Plugins.')
+  if (config.pluginsEnabled !== true) lines.push('Note: pluginsEnabled is off, so the agent-policy plugin does not load. Turn it on yourself in Settings > Plugins.')
   process.stdout.write(`${lines.join('\n')}\n`)
   if (values.check) return changes.length ? 1 : 0
-  if (values['dry-run'] || !changes.length) return 0
+  if (values['dry-run']) return 0
+  const migratedSettings = migratePluginSettings(path.dirname(target))
+  if (migratedSettings) process.stdout.write('Migrated plugin settings from quota-guard to agent-policy.\n')
+  if (!changes.length) return 0
   writeAtomic(target, `${JSON.stringify(config, null, 2)}\n`)
   process.stdout.write(`Wrote ${target} (backup: config.json.bak). Restart the daemon to load it.\n`)
   return 0
@@ -281,4 +309,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { parseJsonc, expand, merge, validate, changedPaths, build, hosts, main }
+module.exports = { parseJsonc, expand, merge, validate, changedPaths, build, hosts, main, migratePluginSettings }

@@ -1,6 +1,6 @@
 # Paseo VPS container (host #2)
 
-The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripgrep, RTK OSS and build-essential. Dokploy deploys it as a compose service. Clients reach it only through the end-to-end encrypted Paseo relay.
+The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripgrep, RTK OSS, gitleaks and build-essential. Dokploy deploys it as a compose service. Clients reach it only through the end-to-end encrypted Paseo relay.
 
 | File | Content |
 | --- | --- |
@@ -43,7 +43,7 @@ The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripg
    ```
    Use `/login` in Claude Code and in agy. The host uses one Google account (see [Antigravity account and model](../../paseo/README.md#antigravity-account-and-model)). `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` stores the sign-in as the file `antigravity-oauth-token` in `~/.gemini/antigravity-cli`. Paseo uses the same variable. If agy does not show a sign-in URL in the container, add `-e SSH_CONNECTION=paseo` to this one command.
 7. Pair the devices: `docker exec -it --user paseo paseo paseo daemon pair`.
-8. Turn on Paseo plugins yourself in a client (Settings), then enable quota-guard. The config build never does it.
+8. Turn on Paseo plugins yourself in a client (Settings), then enable agent-policy. The config build never does it.
 
 ## Update
 

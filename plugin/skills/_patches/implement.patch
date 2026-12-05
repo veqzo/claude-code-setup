@@ -2,7 +2,7 @@ diff --git a/SKILL.md b/SKILL.md
 index 0ec4ea9..1e4504a 100644
 --- a/SKILL.md
 +++ b/SKILL.md
-@@ -12,6 +12,14 @@ Call the Skill tool with "tdd" where possible, at pre-agreed seams.
+@@ -12,6 +12,12 @@ Call the Skill tool with "tdd" where possible, at pre-agreed seams.
  
  Run typechecking regularly, single test files regularly, and the full test suite once at the end.
  
@@ -16,5 +16,3 @@ index 0ec4ea9..1e4504a 100644
 +If you run as a Paseo worker (your brief came from another agent), do not review and do not start other agents. The orchestrator reviews the merged work. End with the `STATUS:` block from your instructions, if you have one.
 +
 +Otherwise, call the Skill tool with "review" to review the work. Commit any fixes on top.
-+
-+To fix the review findings in a fixed order, the user can call `/fix-review`.

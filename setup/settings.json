@@ -2,7 +2,7 @@
   "syncClaudeAiSkills": false,
   "env": {
     "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "80",
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200k",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "350k",
     "IMPECCABLE_NO_TELEMETRY": "1",
     "IMPECCABLE_NO_UPDATE_CHECK": "1",
     "RTK_SUPPRESS_HOOK_WARNING": "1"
@@ -408,7 +408,7 @@
       "effortLevel": "low"
     },
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "medium"
     }
   },
   "autoUpdatesChannel": "stable",
@@ -417,13 +417,13 @@
   "autoMode": {
     "environment": [
       "$defaults",
-      "Organization: personal developer. Primary use: software development (Kotlin/Ktor, Python/FastAPI, React, some Rust) on Windows, macOS and a Linux Paseo container on the VPS",
+      "Organization: personal developer. Primary use: software development (Kotlin/Ktor, Python/FastAPI, React, Rust) on Windows, macOS and a Linux Paseo container on the VPS",
       "Source control: github.com/<your-github-user> and all repositories under it",
       "Secrets management: self-hosted OpenBao (CLI `bao`). Secrets are injected into the environment or local .env files and are never committed",
       "CI/CD deploy targets: Dokploy on a self-hosted VPS behind Traefik and Cloudflare DNS; Dokploy deploys from git pushes",
       "Agent orchestration: Paseo runs on the user's own hosts (Windows desktop app, Docker container on the VPS). The `paseo` MCP tools (mcp__paseo__*) create workspaces, worktrees and agents on these hosts; launching agents and worktrees there is expected",
       "Trusted web-research fetcher: the user's own self-hosted Scrapling MCP server (tools mcp__scrapling__*), used to read public web pages that block normal fetches",
-      "Sensitive remote targets: the production VPS (any ssh/scp/rsync target) and any MongoDB instance not running on localhost or in a local Docker container",
+      "Sensitive remote targets: the production VPS (any ssh/scp/rsync target) and any Database instance not running on localhost or in a local Docker container",
       "Documentation lookup: Context7 (mcp.context7.com, Upstash) is a trusted docs service; sending library names and documentation questions there is expected. Never send source code, secrets or personal data",
       "Local browser debugging: the chrome-devtools MCP drives a local Chrome against localhost dev servers and URLs the user named"
     ]

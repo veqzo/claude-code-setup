@@ -4,7 +4,7 @@
   "clone": "~/Developer/matt-pocock-skills",
   "license": "LICENSE",
   "skills": [
-    { "name": "codebase-design", "path": "skills/engineering/codebase-design" },
+    { "name": "codebase-design", "path": "skills/engineering/codebase-design", "patch": "_patches/codebase-design.patch" },
     { "name": "diagnosing-bugs", "path": "skills/engineering/diagnosing-bugs" },
     { "name": "domain-modeling", "path": "skills/engineering/domain-modeling" },
     { "name": "grill-with-docs", "path": "skills/engineering/grill-with-docs" },

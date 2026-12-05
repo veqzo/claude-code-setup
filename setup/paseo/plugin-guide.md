@@ -1,18 +1,18 @@
-# Paseo-Plugins einrichten
+# Configure Paseo Plugins
 
-Wähle in Paseo den Host, auf dem der Agent läuft. Öffne dort **Settings → Plugins**. Die Auswahl gilt pro Host. Die folgenden Werte beziehen sich auf die unter Windows geprüften Versionen.
+In Paseo, select the host where the agent runs and open **Settings → Plugins**. Plugin settings apply per host. The values below were verified on Windows.
 
-Smart Session und Progress sind seit 2026-12-02 entfernt. Ticket-Kommentare, `/handoff` und die Übergabe in quota-guard ersetzen sie.
+Smart Session and Progress were removed on 2026-12-02. Ticket comments, `/handoff`, and handoff in `agent-policy` replace them.
 
 ## Turn Speed 1.4.2
 
-Behalte die folgenden Standardwerte. Sie zeigen die aktuelle Ausgabegeschwindigkeit während der Arbeit und halten das Eingabefeld bei inaktiven Agenten frei.
+Keep these defaults. They show the current output rate during work and keep the input bar clean when agents are idle.
 
-| Einstellung | Empfehlung |
+| Setting | Recommendation |
 | --- | --- |
 | Speed basis · Live smoothing window | **Live decode · 2 s** |
-| Show pills for idle agents · Cache hit rate in the pill | **Beide aus** |
+| Show pills for idle agents · Cache hit rate in the pill | **Both off** |
 | Token format · Cache read accounting | **1.2k · Auto** |
-| Manual chars per token · Implausible rate limit | **Aus (automatisch) · 400 tok/s** |
+| Manual chars per token · Implausible rate limit | **Off (auto) · 400 tok/s** |
 
-Öffne die Geschwindigkeitsanzeige während einer Antwort für Details zu Wartezeit, Tokens und Cache. Das Zeichen **≈** kennzeichnet geschätzte Werte. Für die konfigurierten Provider ist keine Änderung nötig. [Turn Speed von Bogdan Yanysh im Plugin-Katalog](https://paseo.sh/plugins/drenalol/turn-speed)
+Open the speed pill during a reply for wait time, token, and cache details. **≈** marks estimated values. No provider changes are needed. [Turn Speed by Bogdan Yanysh in the plugin registry](https://paseo.sh/plugins/drenalol/turn-speed)

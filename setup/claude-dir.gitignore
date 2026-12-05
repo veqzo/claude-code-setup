@@ -5,10 +5,10 @@
 !.gitignore
 !.gitattributes
 !README.md
-!CHANGELOG.md
 !settings.json
 !paseo.json
 !CLAUDE.md
+!GLOSSARY.md
 !scripts/
 !scripts/**
 !rules/

@@ -25,7 +25,6 @@ Universal checks. Deep review (infra, MongoDB, Ktor, Discord, OpenBao) is the jo
 
 - Secrets come from the environment (injected from OpenBao or Dokploy), never from source or committed `.env` files.
 - Fail fast when a required secret is missing; never log secret values.
-- Real `.env*` files, keys and credential files are never read, printed or committed. Only `.env.example` is allowed.
 
 ## If a Security Issue Is Found
 

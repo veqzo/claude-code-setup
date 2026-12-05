@@ -12,7 +12,7 @@ const SOURCE = path.resolve(__dirname, '../..')
 const MARKER = 'generated from ~/.claude, do not edit'
 const WINDOWS = process.platform === 'win32'
 // agy default model for a plain `agy` run. Paseo agents pick the model from
-// their profile, and quota-guard allows only Gemini models there.
+// their profile, and agent-policy allows only Gemini models there.
 const AGY_MODEL = 'Gemini 4 Hydrogen (High)'
 const MATCHERS = {
   codex: { shell: 'Bash', edit: 'Edit|Write' },

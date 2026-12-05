@@ -9,7 +9,7 @@ index 6a5906e..5468635 100644
  description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
  ---
  
-@@ -73,12 +73,18 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
+@@ -73,12 +73,16 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
  
  If the spec is missing, skip the Spec sub-agent and note this in the final report.
  
@@ -23,8 +23,6 @@ index 6a5906e..5468635 100644
  
  End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
  
-+To fix the findings, the user can call `/fix-review`.
-+
  ## Why two axes
  
  A change can pass one axis and fail the other:

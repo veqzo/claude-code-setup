@@ -24,6 +24,9 @@ ARG JDK_MAJOR=21
 ARG RTK_VERSION=1.3.0
 ARG RTK_SHA256_AMD64=46aee9a5e80b182a60b3c3b3f75d4265ba01fe63e99814011cbec7cdbfab9c0c
 ARG RTK_SHA256_ARM64=d210b5e13b9b426f348248fb6b425c4739e62c38ff23b0bf7fb828c9365c353a
+ARG GITLEAKS_VERSION=8.30.1
+ARG GITLEAKS_SHA256_AMD64=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+ARG GITLEAKS_SHA256_ARM64=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
 # Antigravity CLI release. Take all three values from the same version of the
 # installer manifests:
 # https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json
@@ -86,6 +89,22 @@ RUN set -eux; \
     dpkg -i /tmp/rtk.deb; \
     rm /tmp/rtk.deb; \
     rtk --version
+
+# Pinned gitleaks binary for full-history secret checks in /open-source.
+RUN set -eux; \
+    case "${TARGETARCH}" in \
+      amd64) arch=x64; sha="${GITLEAKS_SHA256_AMD64}" ;; \
+      arm64) arch=arm64; sha="${GITLEAKS_SHA256_ARM64}" ;; \
+      *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    mkdir -p /tmp/gitleaks; \
+    curl -fsSL -o /tmp/gitleaks/gitleaks.tar.gz \
+      "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_${arch}.tar.gz"; \
+    echo "${sha}  /tmp/gitleaks/gitleaks.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/gitleaks/gitleaks.tar.gz -C /tmp/gitleaks gitleaks; \
+    install -m 0755 -o root -g root /tmp/gitleaks/gitleaks /usr/local/bin/gitleaks; \
+    rm -rf /tmp/gitleaks; \
+    gitleaks version
 
 RUN set -eux; \
     npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"; \

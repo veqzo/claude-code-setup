@@ -1,26 +1,38 @@
 ---
 name: review
-description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
+description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) across Bugs, Standards, and Spec, with a three-round stop rule. Uses Paseo reviewers when available and `/code-review low` only without Paseo. Runs reviewers in parallel and reports one combined list of findings. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
 ---
 
-Two-axis review of the changes since a fixed point the user supplies:
+Review the changes since a fixed point the user supplies, using a **three-round stop rule**:
 
+- **Bugs**: logic errors, races, edge cases, regressions (Paseo reviewer when Paseo is available; `/code-review low` only without Paseo).
 - **Standards**: does the code conform to this repo's documented coding standards?
 - **Spec**: does the code faithfully implement the originating issue / spec?
 
-Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
+All reviewers run in **parallel** with a fresh context window, then this skill aggregates their findings into one combined list.
 
 The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
+## Review rounds and stop rule
+
+A **review round** is one review run and the fixes that follow it. A review has at most **3 review rounds**:
+
+- **Round 1**: run the Bugs, Standards, and Spec reviewer passes on the **whole branch** (`git diff --merge-base <fixed-point>` plus untracked files). With Paseo, use the Paseo reviewer passes; use `/code-review low` only when Paseo is not available. Show one combined list of findings.
+- **Rounds 2 and 3**: run the reviewer passes (Paseo reviewers when available; `/code-review low` only without Paseo) **only on the fix commits** from the previous round, with a focus on bugs that a fix caused. Pass in any **rejected and deferred findings** from earlier rounds so they are not raised again.
+- **Stop rule**:
+  - Only an **important finding** (a bug or a hard break of a documented standard, or a wrong spec implementation) starts a new review round.
+  - A **nit** (a matter of taste or a judgment call, including all code smells) is listed once for the user to choose which to fix. A nit never starts a new review round.
+  - If a round has no important findings, stop—the review is done.
+  - After **3 review rounds**, if important findings remain, stop and ask the user how to proceed.
+
 ## Process
 
-### 1. Pin the fixed point
+### 1. Pin the scope
 
-Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, ask for it.
+- **Round 1**: whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, ask for it. The diff is `git diff --merge-base <fixed-point>` plus the untracked files (`git ls-files --others --exclude-standard`). List the commits with `git log <fixed-point>..HEAD --oneline`.
+- **Rounds 2 and 3**: the scope is **only the fix commits** made since the previous review round (`git diff <prev-round-head>..HEAD` and `git log <prev-round-head>..HEAD --oneline`).
 
-The diff is `git diff --merge-base <fixed-point>` plus the untracked files (`git ls-files --others --exclude-standard`). List the commits with `git log <fixed-point>..HEAD --oneline`.
-
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
+Before going further, confirm the ref resolves (`git rev-parse <ref>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside parallel reviewers.
 
 ### 2. Identify the spec source
 
@@ -55,41 +67,50 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
-### 4. Spawn both sub-agents in parallel
+### 4. Run all reviewers in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
+Run the Bugs, Standards, and Spec reviewer passes in parallel with a fresh context window, and aggregate their reports. Every reviewer prompt must state that **"No findings" is a valid answer**.
+
+For **rounds 2 and 3**, every reviewer prompt must also include:
+
+- The fix-commit diff and commit list only (not the whole branch).
+- An instruction to focus on bugs that a fix caused.
+- The list of **rejected and deferred findings** from earlier rounds, with an instruction not to raise them again.
+
+**Bugs reviewer**:
+
+- **With Paseo**: run a Paseo reviewer pass (`reviewer`, or `reviewer-claude` for security, data, or release diffs) on the same scope (whole branch in round 1; fix commits only in rounds 2 and 3, with rejected/deferred findings passed in), looking for logic errors, races, edge cases, and regressions. Do not run `/code-review` when Paseo is available.
+- **Without Paseo**: run `/code-review low` on the same scope. "No findings" is a valid answer.
 
 **Standards sub-agent prompt** should include:
 
-- Both diff commands and the commit list.
+- Both diff commands and the commit list (whole branch in round 1; fix commits only in rounds 2 and 3).
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+- For rounds 2 and 3: the rejected and deferred findings from earlier rounds.
+- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish important findings (hard breaks of a documented standard) from nits (judgment calls, including all baseline smells). A documented repo standard overrides the baseline. Skip anything tooling enforces. 'No findings' is a valid answer. Under 400 words."
 
 **Spec sub-agent prompt** should include:
 
-- Both diff commands and the commit list.
+- Both diff commands and the commit list (whole branch in round 1; fix commits only in rounds 2 and 3).
 - The path or fetched contents of the spec.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
+- For rounds 2 and 3: the rejected and deferred findings from earlier rounds.
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. 'No findings' is a valid answer. Under 400 words."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
 <!-- orchestrator -->
-**With Paseo:** when the Paseo tools are available, give the Standards pass to a Paseo agent with the `reviewer` profile settings (read-only), with the same prompt. Use `reviewer-claude` instead for security, data or release diffs. Keep the Spec pass as a sub-agent. Wait for the finish notification of the Paseo agent. Do not poll it. Without Paseo, run both passes as sub-agents as written above.
+**With Paseo:** when the Paseo tools are available, run the Bugs and Standards passes with Paseo agents using the `reviewer` profile settings (read-only), and the same prompts. Use `reviewer-claude` instead for security, data or release diffs. Keep the Spec pass as a sub-agent. Wait for the finish notifications of the Paseo agents. Do not poll them. Without Paseo, run `/code-review low` for Bugs and run Standards and Spec as sub-agents as written above.
 <!-- /orchestrator -->
 
-### 5. Aggregate
+### 5. Aggregate and apply the stop rule
 
-Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+Combine all findings from Bugs, Standards, and Spec into **one combined list**, labeled by source (`Bugs`, `Standards`, `Spec`) and severity:
 
-End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+- **Important findings**: bugs, hard breaks of a documented standard, or wrong spec implementations. Only important findings start a new review round.
+- **Nits**: judgment calls (including all code smells) and matters of taste. List them once for the user to choose which to fix; nits never start a new review round.
 
-To fix the findings, the user can call `/fix-review`.
-
-## Why two axes
-
-A change can pass one axis and fail the other:
-
-- Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**
-- Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
-
-Reporting them separately stops one axis from masking the other.
+End with:
+- Total important findings and total nits.
+- If there are no important findings: state that the review is done.
+- If there are important findings in round 1 or 2: fix them, then run the next review round on the fix commits.
+- If there are important findings after **round 3**: stop and ask the user how to proceed.

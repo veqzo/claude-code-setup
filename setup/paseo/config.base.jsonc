@@ -28,7 +28,7 @@
     // Claude Code sessions on this host.
     "mcp": { "enabled": true, "injectIntoAgents": true },
 
-    // Usage meters in the sidebar. The quota-guard plugin also reads them.
+    // Usage meters in the sidebar. The agent-policy plugin also reads them.
     "usage": { "enabled": true },
 
     // Relay: end-to-end encrypted (Noise NK). The relay server only forwards
@@ -43,7 +43,7 @@
     // Roles: Claude plans, Antigravity CLI (agy) implements and reviews.
     // reviewer-claude is for security, data and release diffs.
     // The provider "antigravity" uses the host's single Google account. The
-    // quota-guard plugin enforces Gemini models and switches to Claude when the
+    // agent-policy plugin enforces Gemini models and switches to Claude when the
     // account is over its cap.
     "agentProfiles": [
       {
@@ -65,7 +65,7 @@
         // "auto": edits and safe commands run without asking; agy asks before
         // irreversible actions. Use only in a worktree.
         "modeId": "auto",
-        "thinkingOptionId": "high",
+        "thinkingOptionId": "medium",
         "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
         "notes": "Implements a brief with tests and commits in its worktree. Pushes its branch and opens a PR with user approval."
       },
@@ -82,7 +82,7 @@
       },
       {
         // Orchestrator: Neon plans, Hydrogen executes. The planner is part of
-        // the model ID; quota-guard allows only the Neon variant. The model has
+        // the model ID; agent-policy allows only the Neon variant. The model has
         // no thinking options. Neon costs about 2x Hydrogen per token.
         "id": "implementer-hard",
         "name": "implementer-hard",
@@ -106,18 +106,19 @@
         "notes": "Main-session role when Claude is over its quota. Plans, writes tickets, starts workers and reviews. Same GitHub approval rules."
       },
       {
-        // Read-only explorer for broad searches. The systemPrompt must start with
-        // the quota-guard read-only marker, so read-only commands run without a
-        // prompt. Start it with cwd in the target repo.
+        // Read-only explorer for broad searches. Runs in "auto" mode inside its
+        // own Paseo worktree from the target branch so parent gets no permission
+        // notifications; archive the workspace after reading the result.
+        // Keeps the "Read-only review." prefix.
         "id": "explorer",
         "name": "explorer",
         "icon": "search",
         "provider": "antigravity",
         "model": "gemini-4-hydrogen",
-        "modeId": "plan",
+        "modeId": "auto",
         "thinkingOptionId": "low",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. Run only commands that read: file listing, search, git status, git diff and git log. Answer the question in the brief with file:line references. Start no other agents.",
-        "notes": "Broad search and exploration of a repo or upstream source. Read-only. Reports facts with file:line."
+        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
+        "notes": "Broad search and exploration of a repo or upstream source. Read-only in its own worktree; archive the workspace after reading."
       },
       {
         "id": "implementer-claude",
@@ -130,30 +131,33 @@
         "notes": "Manual fallback when the Google account is over its cap. Same rules as implementer."
       },
       {
-        // Default reviewer. Antigravity (agy) saves Claude quota. agy has no read-only mode:
-        // "plan" asks for approval of each tool call. systemPrompt and quota-guard
-        // (auto-approves read-only commands) keep it read-only.
+        // Default reviewer. Antigravity (agy) saves Claude quota. Runs in "auto"
+        // mode inside its own Paseo worktree from the branch it reads so the
+        // parent gets no permission notifications; archive the workspace after
+        // reading. Keeps the "Read-only review." prefix.
         "id": "reviewer",
         "name": "reviewer",
         "icon": "eye",
         "provider": "antigravity",
         "model": "gemini-4-neon",
-        "modeId": "plan",
+        "modeId": "auto",
         "thinkingOptionId": "medium",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. Run only commands that read: file listing, search, git status, git diff, git log and the check command. Report findings with file:line.",
-        "notes": "Independent review of a diff: correctness, missing tests, unnecessary complexity. Read-only."
+        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
+        "notes": "Independent review of a diff: correctness, missing tests, unnecessary complexity. Read-only in its own worktree; archive after reading."
       },
       {
         // For important diffs (security, data, releases) or a second opinion.
+        // Runs in "auto" mode inside its own Paseo worktree; archive after
+        // reading. Keeps the "Read-only review." prefix.
         "id": "reviewer-claude",
         "name": "reviewer-claude",
         "icon": "shield",
         "provider": "claude",
         "model": "claude-sonnet-5-5",
-        "modeId": "plan",
+        "modeId": "auto",
         "thinkingOptionId": "medium",
-        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. Run only commands that read: file listing, search, git status, git diff, git log and the check command. Report findings with file:line.",
-        "notes": "Independent review of important diffs. Same checks as reviewer. Read-only."
+        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
+        "notes": "Independent review of important diffs. Same checks as reviewer. Read-only in its own worktree; archive after reading."
       }
     ]
   },
@@ -201,9 +205,10 @@
   // "pluginsEnabled" yourself (Desktop: Settings > Plugins). The build never
   // changes that switch.
   "plugins": {
-    "quota-guard": {
+    "quota-guard": null,
+    "agent-policy": {
       "source": "directory",
-      "path": "${CLAUDE_DIR}/paseo/plugins/quota-guard"
+      "path": "${CLAUDE_DIR}/paseo/plugins/agent-policy"
     }
   },
 

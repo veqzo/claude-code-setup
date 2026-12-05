@@ -21,5 +21,3 @@ Once done, commit your work to the current branch.
 If you run as a Paseo worker (your brief came from another agent), do not review and do not start other agents. The orchestrator reviews the merged work. End with the `STATUS:` block from your instructions, if you have one.
 
 Otherwise, call the Skill tool with "review" to review the work. Commit any fixes on top.
-
-To fix the review findings in a fixed order, the user can call `/fix-review`.
