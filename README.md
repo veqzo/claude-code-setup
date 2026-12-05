@@ -1,236 +1,180 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="claude-code-setup: one Claude Code setup, synced between my machines" width="100%">
+  <img src="docs/assets/banner.svg" alt="claude-code-setup: plan with Claude, build with agents, ship through GitHub Issues" width="100%">
 </p>
 
 <p align="center">
-  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square">
-  <img alt="Platforms: Windows, macOS and a Linux VPS" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20VPS-lightgrey?style=flat-square">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
+  <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-D97757?style=flat-square&logo=anthropic&logoColor=white">
+  <img alt="Platforms: Windows, macOS, Linux" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square">
   <img alt="Hooks written in Node.js" src="https://img.shields.io/badge/hooks-Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white">
-  <img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-setup-D97757?style=flat-square&logo=anthropic&logoColor=white">
-  <img alt="Paseo with Claude and Gemini" src="https://img.shields.io/badge/Paseo-Claude%20%2B%20Gemini-4285F4?style=flat-square">
+  <img alt="Works with Paseo" src="https://img.shields.io/badge/multi--agent-Paseo-4285F4?style=flat-square">
 </p>
 
 <p align="center">
-  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
-  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white">
-  <img alt="React" src="https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB">
-  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white">
-  <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
-</p>
-
-<p align="center">
-  <a href="INSTALL.md">Install</a> ·
-  <a href="docs/paseo.md">Paseo workflow</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="docs/workflow.md">Workflow</a> ·
+  <a href="docs/paseo.md">Paseo</a> ·
   <a href="docs/reference.md">Reference</a> ·
   <a href="docs/bash-guard.md">Command guard</a> ·
-  <a href="plugin/skills/THIRD_PARTY_NOTICES.md">Skills</a> ·
-  <a href="LICENSE">License</a>
+  <a href="INSTALL.md">Install guide</a>
 </p>
 
-My Claude Code configuration, and the way I code with it now: Claude plans and reviews, Gemini implements in a git worktree, and [Paseo](https://paseo.sh) runs both on my PC and on a VPS, so I can start and approve work from my phone. The stack is backend-heavy (Kotlin with Ktor, Python with FastAPI, MongoDB, Docker on a small VPS) with a React and Tailwind frontend on the side. This is the `~/.claude` directory I use every day, exported every week from my private copy without anything personal.
+The Claude Code setup I use every day, published without the personal parts.
 
-## 🚀 Copy this setup
+It has three layers. A **plugin** with 26 skills, a security reviewer, `/verify` and guard hooks. A **`~/.claude` template** with rules, permissions and auto mode settings. And an optional **multi-agent workflow**: Claude writes specs and tickets as GitHub Issues, [Paseo](https://paseo.sh) agents build the tickets in their own git worktrees, and every push still needs my approval.
 
-Paste this into Claude Code on your machine:
+A GitHub Action exports this repo every week from my private config. The export fails closed when it finds a secret, a private domain or a local user path.
 
-```
+## 🚀 Quick start
+
+**Let an agent install it for you.** Paste this into Claude Code:
+
+```text
 Read https://raw.githubusercontent.com/veqzo/claude-code-setup/main/INSTALL.md and follow it to set up my machine.
 ```
 
-The agent looks at your machine and projects, interviews you about your stack, shows a plan, backs up your current `~/.claude`, and then installs the plugin and writes a `CLAUDE.md`, rules and `settings.json` for your stack, not mine. Codex is supported too (skills and `AGENTS.md`). The Paseo multi-agent part is an optional last step. See [INSTALL.md](INSTALL.md).
+The agent reads your machine and projects, asks about your stack, shows a plan and backs up `~/.claude`. Then it installs the plugin and writes `CLAUDE.md`, rules and `settings.json` for **your** stack. It changes nothing before you approve the plan. Codex gets the skills and an `AGENTS.md`.
 
-Only want the skills, agents and hooks? Install the plugin:
+**Only want the plugin?**
 
-```
+```sh
 claude plugin marketplace add veqzo/claude-code-setup
 claude plugin install veqzo-setup@veqzo
 ```
 
 > [!NOTE]
-> The permissions, auto mode entries and rules in `setup/` are written for my stack. Let the install agent adapt them, or read them before you copy them. This is an independent personal project and is not affiliated with or endorsed by Anthropic, Google or Paseo.
+> The rules, permissions and auto mode text in `setup/` are written for my stack (Kotlin, Python, React, MongoDB, Docker on a VPS). Let the install agent adapt them, or read them before you copy them. This is a personal project. It is not affiliated with or endorsed by Anthropic, Google or Paseo.
 
-## 🧭 How I code now
+## 🧭 The workflow
 
-I no longer have one agent that does everything. I have roles, and each role goes to the model that gives the most for its quota.
+Work lives in GitHub Issues. The ticket body holds the task, the ticket comments hold the progress, and the branch holds the code. So any agent, on any machine and with any provider, can continue a ticket.
 
 ```mermaid
 flowchart LR
-    C["Paseo Desktop<br/>Mac · iPhone · iPad"] -->|"end-to-end encrypted relay"| PC["Windows PC host"]
-    C -->|"end-to-end encrypted relay"| VPS["VPS host<br/>(Docker, Dokploy)"]
-    PC --> W1["Claude Code + agy<br/>in git worktrees"]
-    VPS --> W2["Claude Code + agy<br/>in git worktrees"]
-    W1 -->|"gh, every push approved"| GH[("GitHub")]
-    W2 -->|"gh, every push approved"| GH
+    G["/grill-with-docs<br/>shape the idea"] --> S["/to-spec<br/>spec issue"]
+    S --> T["/to-tickets<br/>sub-issues"]
+    T --> I["/implement-spec<br/>agents per ticket"]
+    I --> R["/review"]
+    R --> F["/fix-review"]
+    F --> P["/pr · /ship"]
+    P --> L["/retro"]
 ```
 
-| Role | Model | Paseo profile |
+| Stage | Skill | Output |
 |---|---|---|
-| Plan, debug hard problems | Claude Opus, plan mode | `planner` |
-| Implement a clear plan | Gemini through the Antigravity CLI (`agy`) | `implementer`, or `implementer-fast` for one or two files |
-| Implement when both Google accounts are at their cap | Claude Sonnet | `implementer-claude` |
-| Review a larger diff, read only | Gemini, plan mode | `reviewer` |
-| Review security, data or release diffs, read only | Claude Sonnet, plan mode | `reviewer-claude` |
+| Shape | `grill-with-docs` (with `grilling` and `domain-modeling`) | `GLOSSARY.md`, ADRs |
+| Spec | `to-spec` | A spec issue, labeled `ready-for-agent` |
+| Slice | `to-tickets` | Sub-issues with blocking links; `ready-for-human` for the ones that need me |
+| Build | `implement-spec` (all open tickets) or `implement` (one) | One branch and one worktree per ticket |
+| Review | `review`, then `fix-review` | Findings on the ticket, fixes test-first |
+| Ship | `pr`, then `/ship` | A PR, one approved push |
+| Learn | `retro` | New checks, rules or skill fixes for the next run |
 
-**Why the split.** The Claude subscription is my bottleneck, and two Google subscriptions have room. So Claude does the work that needs judgment (plans, hard bugs, reviews), and Gemini does about 65 % of the implementation. Small changes Claude makes directly, because a brief would cost more than the change.
+Side entries: `triage` for incoming issues, `diagnosing-bugs`, `prototype`, `improve-codebase-architecture`. The full flow with examples is in [docs/workflow.md](docs/workflow.md).
 
-**A brief in, a `STATUS:` block out.** Claude hands over a brief with five parts: task, files, contract, check command and limits. Gemini works only in its own worktree, may not change tests to make them pass, never pushes, and ends with a fixed block:
+## 🤝 Who does what
 
-```text
-STATUS: done | partial | blocked
-CHANGED: <file paths>
-CHECK: <command> -> <pass | fail: short reason>
-COMMITS: <short hashes, or none>
-NOTES: <open points, risks, questions>
-```
+The main session is the **orchestrator**. It talks to me, writes specs and tickets, and makes the final review and merge decision. Paseo agents are **workers**. A worker implements one ticket and starts no other agents.
 
-Claude runs the check again and reads the diff before anything is merged. A push or a PR is still one approval in the Claude Code dialog, which also works from the phone.
+| Job | Paseo profile | Model |
+|---|---|---|
+| Orchestrate: grill, spec, tickets, final review | main session, or `orchestrator` | Claude Opus, or Gemini Pro orchestrator |
+| Broad search and research, read only | `explorer` | Gemini, low thinking |
+| Small ticket (one or two files, clear test) | `implementer-fast` | Gemini |
+| Normal ticket | `implementer` | Gemini |
+| Multi-step ticket, refactor, hard bug | `implementer-hard` | Gemini Pro orchestrator |
+| Review a diff, read only | `reviewer` | Gemini |
+| Review security, data or release diffs, read only | `reviewer-claude` | Claude Sonnet |
+| Security review of auth, secrets, infra | `security-reviewer` subagent | Claude Opus |
 
-**quota-guard.** A small Paseo plugin checks the usage before each new agent. It uses the Google account I chose for that host, applies caps (90 % per Google account, 85 % / 80 % for Claude), starts the agent on the other provider when one is at its cap, and sends ntfy alerts. It never switches Google accounts by itself.
+**Why this split.** My Claude subscription is the bottleneck, so Claude does the work that needs judgment, and Gemini through the Antigravity CLI (`agy`) does most of the reading and building. A small change Claude makes itself, because the brief would cost more than the change.
+
+**When a provider is at its cap.** The [quota-guard](setup/paseo/plugins/quota-guard/README.md) Paseo plugin checks usage before each new agent. At the cap it starts the agent on the other provider with a model per role (explorer → Haiku, implementer → Sonnet, reviewer → `reviewer-claude`, orchestrator → Opus). It can also hand a ticket to the other provider when an agent hits a limit in the middle of a turn. The setup works with both providers, with agy only, or with Claude only.
 
 > [!WARNING]
-> Google's Antigravity terms exclude headless CLI use inside third-party coding agents and automated account switching for consumer plans, and name account suspension as a possible result. Running agy inside Paseo carries that risk, also with a manual switch. Read [the details](docs/paseo.md#accounts-and-cost) and decide for your own accounts.
+> Google's Antigravity terms exclude headless CLI use inside third-party coding agents for consumer plans, and name account suspension as a possible result. Running agy inside Paseo carries that risk. Read [the details](docs/paseo.md#accounts-and-cost) and decide for your own accounts. The rest of this setup works without agy.
 
-**One source, three agents.** I edit only `~/.claude`. `sync-agents.js` turns its `CLAUDE.md`, rules, skills, hooks and agents into the formats Codex and agy expect, so the command guard and the rules protect all of them.
+## 🛡️ Guardrails
 
-**Sessions stay short.** One task per session. `/checkpoint` writes the state to `.claude/checkpoint.md`, then `/clear`, and the next session (or another agent) continues from there.
+Agents get a lot of freedom here, so the limits are in code, not only in prompts.
 
-The full setup, step by step for both hosts, is in [docs/paseo.md](docs/paseo.md).
-
-## 🎯 Why I built it
-
-I work on a Windows desktop at home, a MacBook on the go, and now a VPS that keeps working when the desktop sleeps. I wanted every agent to behave the same everywhere. Same rules, same permissions, same hooks, without rebuilding anything by hand.
-
-So the whole `~/.claude` directory is a git repository. A hook pulls it when a session starts, and another one commits and pushes it when the session ends. The VPS container only pulls, with a read-only token, so an agent there can never change the shared config.
-
-```mermaid
-flowchart LR
-    D["Desktop at home"] <-->|"session start: pull<br/>session end: push"| R[("Private config repo")]
-    R <-->|"session start: pull<br/>session end: push"| M["MacBook on the go"]
-    R -->|"pull only, read-only token"| V["VPS container"]
-```
-
-Two things followed from that:
-
-- **One setup, three operating systems.** The hooks are plain Node scripts that never go through a shell, and the permission rules exist for both the Bash and the PowerShell tool, so nothing depends on which machine I'm sitting at.
-- **An unattended push has to be safe.** A hook that publishes on its own is only as safe as what it is allowed to publish. The `.gitignore` is a whitelist (everything is ignored unless I list it), and every auto-sync commit goes through a secret scan first.
-
-This repository is built from that private one by a weekly GitHub Action. It copies the config, removes private values, and blocks the export if it finds a secret, a private domain, a hoster name or a local user path.
-
-## 📦 What's inside
-
-| | |
+| Guard | What it does |
 |---|---|
-| 🧩 `plugin/` | The plugin `veqzo-setup`: 10 skills, one subagent, `/verify`, the hooks and a band above the prompt. It installs with one command and updates itself. |
-| 🧰 `plugin/skills/` | Matt Pocock's skills for domain modeling, grilling, research and writing for agents, impeccable and apple-design for UI work, and my own `checkpoint`, `ship` and `release`. Each one keeps its license. |
-| 🤖 `plugin/agents/` | A read-only security reviewer. Planning happens in plan mode or in the Paseo `planner`, reviews in `/code-review` or the Paseo reviewers. |
-| ⌨️ `plugin/commands/` | `/verify`: build, types, lint, tests, secret scan and git status for the detected stack. |
-| 🪝 `plugin/scripts/` | Node hooks that guard commands, block reads of real `.env` files, scan commits for secrets and format edited files. |
-| 📌 `setup/CLAUDE.md` | Short global preferences: stack, GitHub handling, the routing between Claude and Gemini, session rules. |
-| 📏 `setup/rules/` | Eleven rules. Three general ones are always loaded; eight are scoped with `paths:` (Python, Kotlin, MongoDB, Docker, frontend, UI design, security, testing) and load only when a matching file is touched. |
-| ⚙️ `setup/settings.json` | Permissions (deny, ask, allow), auto mode environment, plugins and model settings. |
-| 🛰️ `setup/paseo/` | Paseo config sources for both hosts, and the quota-guard and GitHub repo access plugins. |
-| 🐳 `setup/docker/paseo-vps/` | The VPS host: Dockerfile, compose file for Dokploy, bootstrap and apply scripts. |
-| 🔄 `setup/scripts/` | `sync-agents.js` for Codex and agy, the apply scripts, the Paseo config builder, and the optional sync of `~/.claude` with a secret gate. |
+| [`bash-guard.js`](docs/bash-guard.md) | Blocks force pushes, recursive deletes of root-like paths, `curl \| sh`, database drops and shell reads of real `.env` files. Scans every `git commit` for secrets. |
+| `agent-guard.js` | Keeps Claude subagents to an allowlist and pins their models (`Explore` on Haiku, `security-reviewer` on Opus). Other types ask first. |
+| `secret-gate.js` | The same secret scan before the optional auto-sync of `~/.claude`. Fails closed. |
+| Permissions | Ordered deny → ask → allow, for Bash and PowerShell. 106 deny, 72 ask, 178 allow. |
+| Approvals | A push, a PR change and a merge are separate approvals. `/ship` approves exactly one push of the current feature branch, never `main`, never a force push. |
+| quota-guard | Blocks workers from starting agents or workspaces. Auto-approves only commands that a strict grammar proves read-only, and only for read-only reviewers. |
 
-## 💡 Ideas worth borrowing
-
-**Route work by quota, not by habit.** Write down which model does which job, and put it in `CLAUDE.md`, so the main session follows it. Mine: Opus plans, Sonnet is the default and the fallback, Gemini implements and does the first review. A fixed report format (`STATUS:`) makes the hand-back cheap to check.
-
-**Keep the always-loaded part small.** `CLAUDE.md` and the three general rules come to about 2k tokens. Anything stack-specific lives in a rule with a `paths:` list in its frontmatter, so the Python rules cost nothing while I'm working on a Kotlin service.
-
-**Ship skills as a plugin, settings as files.** A plugin can carry skills, agents, commands and hooks, and it updates itself. It cannot carry rules, permissions or auto mode settings, so those live in `setup/` and become your own files after the install.
-
-**Write hooks in Node, without a shell.** The same scripts run on Windows, macOS and Linux, and with normalized input and output also in Codex and agy. `bash-guard.js` blocks the usual disasters (force pushes, recursive deletes of root-like paths, `curl | sh`, dropping a database) and scans the staged changes for secrets before every `git commit`. It also blocks shell reads of real `.env` files, while `.env.example` stays readable. It reports file, line and pattern, never the value. [How it works](docs/bash-guard.md).
-
-**Make auto-sync fail closed.** Because the session-end commit would bypass the guard above, `secret-gate.js` runs the same scanner first. If it finds something, or breaks, the sync is skipped and nothing leaves the machine.
-
-**Order permissions as deny, ask, allow.** Destructive and outward-facing commands ask first, routine safe ones run without a prompt, and secrets are off limits. Pattern matching on command text is not a security boundary, which is why the hook above exists as a second layer.
-
-**Make approvals explicit and small.** A push, a PR change and a merge are three separate approvals. `/ship` approves exactly one push of the current feature branch, never `main` or `master`, never a force push. Production deploys stay manual.
-
-**Generate configs you should not edit by hand.** The Paseo config is built from commented JSONC sources, checked against a pinned schema, and written only while the daemon is stopped. The apply script shows a preview first and never stops Paseo itself.
-
-**Give UI work a ban list.** `rules/ui-design.md` loads only for frontend files and lists the usual AI tells (gradient text, nested cards, emoji icons, indigo-to-pink everything). It points to the [impeccable](https://github.com/pbakaus/impeccable) skill for critique and to real screenshots at two widths.
-
-**Sync only on the sync branch.** `sync.sh` and `push.sh` do nothing unless the config repo is on `master`, so a review branch never gets auto-commits or a rebase in the middle of hand-made changes.
-
-## 🔌 How the hooks fit together
-
-```mermaid
-flowchart LR
-    S([Session starts]) -->|sync.sh| P[Pull the config repo]
-    P --> W[Working session]
-    W -->|Bash or PowerShell command| G[bash-guard.js]
-    W -->|Edit or Write| F[format-on-edit.js]
-    W --> E([Session ends])
-    E -->|push.sh| SG[secret-gate.js]
-    SG -->|clean| C[Commit and push]
-    SG -->|secret found| K[Skip the sync]
-```
-
-## 🛡️ See it work
-
-This is the output of `bash-guard.js`, rendered from a real run. Each command is sent to the hook the way Claude Code would send it, and the third one commits a file that contains a fake token.
+This is the guard at work, rendered from a real run:
 
 <p align="center">
   <img src="docs/assets/guard-demo.svg" alt="Terminal output of bash-guard.js blocking a force push, a recursive delete and a commit that contains a token" width="760">
 </p>
 
-The message goes back to the agent, so it usually reacts by choosing a safer command or asking me, instead of retrying the same one.
+The message goes back to the agent. It usually picks a safer command or asks me, instead of retrying the same one.
+
+## 📦 What's inside
+
+| Path | Content | How you get it |
+|---|---|---|
+| [`plugin/`](plugin) | Plugin `veqzo-setup`: 26 skills, the `security-reviewer` subagent, `/verify`, three hooks, a status band above the prompt | `claude plugin install`, updates itself |
+| [`setup/CLAUDE.md`](setup/CLAUDE.md) | Short global preferences and the delegation rules | Adapted by the install agent |
+| [`setup/rules/`](setup/rules) | 3 always-loaded rules, 8 rules scoped with `paths:` (Python, Kotlin, MongoDB, Docker, frontend, UI design, security, testing) | Copy the ones that fit |
+| [`setup/settings.json`](setup/settings.json) | Permissions, auto mode environment, plugins, model settings | Merged by the install agent |
+| [`setup/scripts/agents/`](setup/scripts/agents) | `sync-agents.js`: one source in `~/.claude`, written out for Codex and agy, guards included | Optional |
+| [`setup/paseo/`](setup/paseo) | Paseo config sources for three hosts, the quota-guard and GitHub repo access plugins | Optional, see [docs/paseo.md](docs/paseo.md) |
+| [`setup/docker/paseo-vps/`](setup/docker/paseo-vps) | A Paseo host in Docker for a VPS: pinned, checksum-verified CLIs, no published ports | Optional |
+| `setup/settings.sync-hooks.json` | Sync of `~/.claude` with your own private repo, with a whitelist `.gitignore` and the secret gate | Optional |
 
 <details>
-<summary>Text version of the same run</summary>
+<summary><b>Skills in the plugin</b></summary>
 
-```
-$ git push --force origin main
-Blocked by bash-guard: force push.
-Force pushes rewrite shared history. Ask the user to run it themselves.
-[exit 2]
+| Group | Skills | Source |
+|---|---|---|
+| Workflow | `to-spec`, `to-tickets`, `implement-spec`, `implement`, `review`, `pr`, `triage`, `retro`, `handoff`, `setup-matt-pocock-skills` | [mattpocock/skills](https://github.com/mattpocock/skills), adapted to Paseo and `gh` |
+| Design and quality | `grilling`, `grill-with-docs`, `domain-modeling`, `codebase-design`, `improve-codebase-architecture`, `diagnosing-bugs`, `tdd`, `prototype`, `research`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills) |
+| UI | `impeccable`, `apple-design` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable), [emilkowalski/skills](https://github.com/emilkowalski/skills) |
+| My own | `fix-review`, `ship`, `release`, `worktree-setup` | this repo |
 
-$ rm -rf ~
-Blocked by bash-guard: recursive delete of a root-like path.
-Delete a specific subdirectory instead.
-[exit 2]
-
-$ git commit -m "add config"
-Blocked by bash-guard: possible secrets in the changes to be committed (values are not shown):
-  - config.py:1  GitHub token
-Remove them, load them from environment variables (OpenBao/.env), and rotate any secret that was ever pushed.
-For an intentional test fixture, add the comment "secret-scan:allow" on that line.
-[exit 2]
-
-$ git status
-[exit 0]
-```
+Every skill folder keeps its license. [`plugin/skills/THIRD_PARTY_NOTICES.md`](plugin/skills/THIRD_PARTY_NOTICES.md) lists the upstream, the pinned commit and the local patches.
 
 </details>
 
+## 💡 Ideas worth borrowing
+
+- **Keep state in tickets, not in sessions.** A spec issue, sub-issues and progress comments survive `/clear`, a provider switch and a machine switch. A Paseo brief is two lines: `Implement #42 in owner/repo. Check: <command>.`
+- **Route work by quota.** Write down which model does which job, and enforce the limits in a plugin, not in memory. A fixed `STATUS:` block at the end of each worker turn makes the hand-back cheap to check.
+- **Keep the always-loaded part small.** `CLAUDE.md` plus the three general rules are about 2k tokens. Stack rules load only for matching files through `paths:`.
+- **One source for every agent.** I edit only `~/.claude`. `sync-agents.js` writes the rules, skills and hooks for Codex and agy, so the same guards protect all of them.
+- **Write hooks in Node, without a shell.** The same scripts run on Windows, macOS and Linux. Any internal error exits `0`, so a bug in a guard never locks a session.
+- **Make every publish path fail closed.** The auto-sync runs a secret gate, and the public export refuses to write on any finding, missing license or broken hook path.
+- **Give UI work a ban list.** `rules/ui-design.md` lists the usual AI tells (gradient text, nested cards, emoji icons) and asks for screenshots at two widths before anything counts as done.
+
 ## 🗂️ Layout
 
-```
+```text
 .
-├── INSTALL.md          prompt for an agent that installs this setup
-├── .claude-plugin/     marketplace "veqzo"
-├── plugin/             plugin "veqzo-setup"
-│   ├── skills/         10 skills with their licenses
-│   ├── agents/         security reviewer
-│   ├── commands/       /verify
-│   ├── hooks/          hooks.json and the band above the prompt
-│   └── scripts/        bash-guard, format-on-edit, shared helpers with tests
-├── setup/              goes into ~/.claude, adapted by the install agent
-│   ├── CLAUDE.md       global preferences and routing, always loaded
-│   ├── rules/          general rules, plus per-stack rules scoped with paths:
-│   ├── settings.json   permissions, auto mode, plugins, model
-│   ├── paseo/          Paseo config sources, schema, quota-guard and repo access plugins
-│   ├── docker/         the Paseo VPS container
-│   ├── scripts/        agent sync, apply scripts, Paseo config builder, optional sync hooks
-│   └── settings.sync-hooks.json, claude-dir.gitignore   optional sync
-└── docs/               Paseo workflow, reference, command guard, images
+├── INSTALL.md            prompt for an agent that installs this setup
+├── .claude-plugin/       marketplace "veqzo"
+├── plugin/               plugin "veqzo-setup"
+│   ├── skills/           26 skills with their licenses
+│   ├── agents/           security-reviewer
+│   ├── commands/         /verify
+│   ├── hooks/            hooks.json and the status band
+│   └── scripts/          bash-guard, agent-guard, format-on-edit, shared libs with tests
+├── setup/                goes into ~/.claude, adapted by the install agent
+│   ├── CLAUDE.md, rules/, settings.json
+│   ├── scripts/          agent sync, apply scripts, Paseo config builder, sync hooks
+│   ├── paseo/            Paseo config sources, schema, plugins
+│   └── docker/           the Paseo VPS host
+└── docs/                 workflow, Paseo, reference, command guard
 ```
 
 ## 🧪 Try the guard
 
-Run this in a normal terminal, not through Claude with the hook enabled, because the guard would block the command that contains the test string. It should print `2`:
+Run this in a normal terminal, not through Claude with the hook on, because the guard blocks the test string. It prints `2`:
 
 ```sh
 node -e "
@@ -240,10 +184,10 @@ const r = spawnSync('node', ['plugin/scripts/hooks/bash-guard.js'], { input: JSO
 console.log(r.status);"
 ```
 
-The full details, including the permission lists and the hook behaviour, are in [`docs/reference.md`](docs/reference.md).
+The lib tests: `node --test plugin/scripts/lib/*.test.js`.
 
 ## 📄 Credits and license
 
-My own work here is released under the [MIT License](LICENSE). It comes with no warranty, so read any hook that runs commands or pushes to git before you enable it.
+My own work here is under the [MIT License](LICENSE). It comes with no warranty. Read any hook that runs commands or pushes to git before you turn it on.
 
-Parts of `plugin/agents/` and `plugin/commands/verify.md` started from [everything-claude-code](https://github.com/affaan-m/ECC) by Affaan Mustafa, which is also MIT licensed. Its notice is kept in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The skills in `plugin/skills/` belong to their authors and are redistributed under their licenses (MIT and Apache-2.0). Each skill folder keeps its license file, and [`plugin/skills/THIRD_PARTY_NOTICES.md`](plugin/skills/THIRD_PARTY_NOTICES.md) lists the upstream, commit and license of each one. [Paseo](https://paseo.sh) and the Antigravity CLI are separate products of their makers.
+Most workflow skills come from [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT), vendored at a pinned commit with small local patches. `impeccable` is by Paul Bakaus (Apache-2.0), `apple-design` by Emil Kowalski (MIT). Parts of `plugin/agents/` and `plugin/commands/verify.md` started from [everything-claude-code](https://github.com/affaan-m/ECC) by Affaan Mustafa (MIT), see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). [Paseo](https://paseo.sh) and the Antigravity CLI are separate products of their makers.

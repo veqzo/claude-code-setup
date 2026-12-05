@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="claude-code-setup: one Claude Code setup, synced between my desktop and my MacBook">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="claude-code-setup: plan with Claude, build with agents, ship through GitHub Issues">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0d1117"/>
@@ -8,19 +8,39 @@
       <stop offset="0" stop-color="#d97757"/>
       <stop offset="1" stop-color="#e3b341"/>
     </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#f0f6fc" stroke-opacity="0.035"/>
+    </pattern>
   </defs>
-  <rect width="1200" height="300" rx="14" fill="url(#bg)" stroke="#30363d"/>
-  <rect x="64" y="52" width="64" height="64" rx="14" fill="#21262d" stroke="#30363d"/>
-  <path d="M82 72l16 12-16 12" fill="none" stroke="url(#accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="104" y1="100" x2="116" y2="100" stroke="url(#accent)" stroke-width="5" stroke-linecap="round"/>
-  <path d="M820 56l190 94-190 94" fill="none" stroke="url(#accent)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" opacity="0.10"/>
-  <line x1="1040" y1="244" x2="1120" y2="244" stroke="url(#accent)" stroke-width="36" stroke-linecap="round" opacity="0.10"/>
-  <text x="64" y="166" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="46" font-weight="700" fill="#f0f6fc">claude-code-setup</text>
-  <text x="64" y="206" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#8b949e">One Claude Code setup, synced between my desktop and my MacBook.</text>
-  <rect x="64" y="226" width="76" height="32" rx="16" fill="#21262d" stroke="#30363d"/><text x="102" y="247" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#c9d1d9">rules</text>
-  <rect x="152" y="226" width="112.8" height="32" rx="16" fill="#21262d" stroke="#30363d"/><text x="208.4" y="247" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#c9d1d9">subagents</text>
-  <rect x="276.8" y="226" width="103.6" height="32" rx="16" fill="#21262d" stroke="#30363d"/><text x="328.6" y="247" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#c9d1d9">commands</text>
-  <rect x="392.4" y="226" width="76" height="32" rx="16" fill="#21262d" stroke="#30363d"/><text x="430.4" y="247" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#c9d1d9">hooks</text>
-  <rect x="480.4" y="226" width="131.2" height="32" rx="16" fill="#21262d" stroke="#30363d"/><text x="546" y="247" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#c9d1d9">permissions</text>
-  <rect x="64" y="278" width="150" height="4" rx="2" fill="url(#accent)"/>
+  <rect width="1200" height="320" rx="16" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="16" fill="url(#grid)"/>
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="15.5" fill="none" stroke="#30363d"/>
+
+  <rect x="64" y="56" width="56" height="56" rx="12" fill="#21262d" stroke="#30363d"/>
+  <path d="M80 73l14 11-14 11" fill="none" stroke="url(#accent)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="99" y1="96" x2="108" y2="96" stroke="url(#accent)" stroke-width="4.5" stroke-linecap="round"/>
+  <text x="136" y="90" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="16" fill="#8b949e">veqzo / claude-code-setup</text>
+
+  <text x="64" y="172" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="#f0f6fc">Plan with Claude. Build with agents.</text>
+  <text x="64" y="220" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="url(#accent)">Ship through GitHub Issues.</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" fill="#c9d1d9" text-anchor="middle">
+    <rect x="64" y="250" width="100" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="114" y="270">26 skills</text>
+    <rect x="176" y="250" width="120" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="236" y="270">guard hooks</text>
+    <rect x="308" y="250" width="80" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="348" y="270">rules</text>
+    <rect x="400" y="250" width="130" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="465" y="270">permissions</text>
+    <rect x="542" y="250" width="140" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="612" y="270">Paseo agents</text>
+  </g>
+
+  <g fill="none" stroke-linecap="round" stroke-width="3">
+    <line x1="940" y1="84" x2="1136" y2="84" stroke="#30363d"/>
+    <line x1="940" y1="84" x2="1038" y2="84" stroke="url(#accent)"/>
+  </g>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#8b949e" text-anchor="middle">
+    <circle cx="940" cy="84" r="9" fill="#d97757"/><text x="940" y="118">spec</text>
+    <circle cx="989" cy="84" r="9" fill="#de8f50"/><text x="989" y="60">tickets</text>
+    <circle cx="1038" cy="84" r="9" fill="#e3a646"/><text x="1038" y="118">build</text>
+    <circle cx="1087" cy="84" r="9" fill="#161b22" stroke="#e3b341" stroke-width="2.5"/><text x="1087" y="60">review</text>
+    <circle cx="1136" cy="84" r="9" fill="#161b22" stroke="#30363d" stroke-width="2.5"/><text x="1136" y="118">ship</text>
+  </g>
 </svg>
