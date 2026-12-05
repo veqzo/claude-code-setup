@@ -45,13 +45,17 @@ fi
 
 echo "[pull] $cfg"
 in_container git -C "$cfg" pull --ff-only --autostash
-echo "[agents] Antigravity rules, hooks and skills"
-in_container node "$cfg/scripts/agents/sync-agents.js" --only agy
-
 # The one-off write container below does not get the container environment,
-# so read the preset here and pass it to both runs.
+# so read the preset here and use it for both agent sync and Paseo config.
 preset="$(in_container printenv PASEO_CONFIG_PRESET || true)"
 preset="${preset:-both}"
+
+if [[ "$preset" == "claude-only" ]]; then
+  echo "[agents] skipped Antigravity sync (preset claude-only)"
+else
+  echo "[agents] Antigravity rules, hooks and skills"
+  in_container node "$cfg/scripts/agents/sync-agents.js" --only agy
+fi
 
 echo "[paseo] checking the config (preset $preset)"
 if check="$(in_container node "$cfg/scripts/paseo/build-config.js" --host vps --preset "$preset" --check 2>&1)"; then

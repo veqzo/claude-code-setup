@@ -305,10 +305,11 @@ test("Claude start re-checks Gemini sign-in when Claude is over cap with fallbac
       }),
       now: () => nowMs,
     });
+    const expectedAgyCalls = scenario.label === "claude-only" ? 0 : 1;
     const cleanup = contribute(harness.server, { exec: agy.exec, now: () => nowMs, paseoHome: makeTempPaseoHome(t) });
     try {
       await flush();
-      assert.equal(agy.calls(), 1, scenario.label);
+      assert.equal(agy.calls(), expectedAgyCalls, scenario.label);
       const createBefore = harness.hooks.get("agent.create.before");
       assert.ok(createBefore);
       agy.signIn();
@@ -326,7 +327,7 @@ test("Claude start re-checks Gemini sign-in when Claude is over cap with fallbac
         const res = (await createBefore(req, { paseo: harness.paseo })) as { config: { provider: string } };
         assert.equal(res.config.provider, scenario.expectProvider, scenario.label);
       }
-      assert.equal(agy.calls(), 1, scenario.label);
+      assert.equal(agy.calls(), expectedAgyCalls, scenario.label);
     } finally {
       if (typeof cleanup === "function") cleanup();
     }
@@ -403,5 +404,79 @@ test("poll timer re-checks Gemini sign-in on the 5th tick when pollSeconds is 60
     assert.equal(status.gemini.usage?.fiveHourPct, 15);
   } finally {
     if (typeof cleanup === "function") cleanup();
+  }
+});
+
+test("single-provider modes never poll the disabled provider across startup, timers, hooks, refresh, or usage source", async (t) => {
+  const baseMs = Date.parse("2026-12-05T12:00:00Z");
+  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: baseMs });
+
+  // 1. claude-only: agy must never be invoked and Antigravity usage source must stay disabled.
+  const agyMissing = fakeAgy();
+  const claudeHarness = createPluginHarness({
+    settings: makeSettings({ providerMode: "claude-only", pollSeconds: 60, switchHintPct: 100 }),
+    now: () => Date.now(),
+  });
+  const claudeCleanup = contribute(claudeHarness.server, {
+    exec: agyMissing.exec,
+    now: () => Date.now(),
+    paseoHome: makeTempPaseoHome(t),
+  });
+  try {
+    await flush();
+    const createBefore = claudeHarness.hooks.get("agent.create.before");
+    const refreshStatus = claudeHarness.handlers.get("agent-policy.refresh");
+    const antigravitySource = claudeHarness.usageSources[0];
+    assert.ok(createBefore);
+    assert.ok(refreshStatus);
+    assert.ok(antigravitySource);
+
+    await createBefore(
+      { request: { config: { provider: "claude", model: "claude-sonnet-5-5", cwd: "/repo" }, metadata: {}, workspaceId: null } },
+      { paseo: claudeHarness.paseo },
+    );
+    t.mock.timers.tick(60_000);
+    await flush();
+    await refreshStatus({}, { paseo: claudeHarness.paseo });
+
+    assert.deepEqual(await antigravitySource.discover({ kind: "global" }), []);
+    const report = await antigravitySource.fetch({});
+    assert.equal(report.status, "error");
+    if (report.status === "error") assert.match(report.error, /claude-only/);
+    assert.equal(agyMissing.calls(), 0);
+  } finally {
+    if (typeof claudeCleanup === "function") claudeCleanup();
+  }
+
+  // 2. antigravity-only: Claude listUsage must never be invoked.
+  const agyOk = fakeAgy();
+  agyOk.signIn();
+  const agyHarness = createPluginHarness({
+    settings: makeSettings({ providerMode: "antigravity-only", pollSeconds: 60, switchHintPct: 100 }),
+    now: () => Date.now(),
+  });
+  const agyCleanup = contribute(agyHarness.server, {
+    exec: agyOk.exec,
+    now: () => Date.now(),
+    paseoHome: makeTempPaseoHome(t),
+  });
+  try {
+    await flush();
+    const createBefore = agyHarness.hooks.get("agent.create.before");
+    const refreshStatus = agyHarness.handlers.get("agent-policy.refresh");
+    assert.ok(createBefore);
+    assert.ok(refreshStatus);
+
+    await createBefore(
+      { request: { config: { provider: "antigravity", model: "gemini-4-hydrogen", cwd: "/repo" }, metadata: {}, workspaceId: null } },
+      { paseo: agyHarness.paseo },
+    );
+    t.mock.timers.tick(60_000);
+    await flush();
+    await refreshStatus({}, { paseo: agyHarness.paseo });
+
+    assert.equal(agyHarness.getClaudeCalls(), 0);
+  } finally {
+    if (typeof agyCleanup === "function") agyCleanup();
   }
 });

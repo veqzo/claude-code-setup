@@ -91,12 +91,17 @@ function rulesTable(configDir, source = SOURCE) {
   ].join('\n')
 }
 
-function globalRules(provider, configDir, source = SOURCE) {
+function globalRules(provider, configDir, source = SOURCE, { customSource = false } = {}) {
   const shared = forProvider(read(path.join(source, 'CLAUDE.md')), provider)
     .replace(/^- Stack detail lives in path-scoped rules.*\n/m, '')
     .trim()
-  const extraFile = path.join(__dirname, `${provider}-extra.md`)
-  const extra = fs.existsSync(extraFile) ? read(extraFile).trim() : ''
+  const sourceExtra = path.join(source, 'scripts', 'agents', `${provider}-extra.md`)
+  const extraFile = fs.existsSync(sourceExtra) ? sourceExtra : path.join(__dirname, `${provider}-extra.md`)
+  let extra = fs.existsSync(extraFile) ? read(extraFile).trim() : ''
+  if (provider === 'agy' && customSource) {
+    const skillsDir = `${path.join(configDir, 'skills').split(path.sep).join('/')}/`
+    extra = extra.replaceAll('~/.claude/skills/', skillsDir)
+  }
   // agy lists its topic rules natively (see agyRules), so its file puts the
   // implementer contract first and has no rules table.
   const parts = provider === 'agy' ? [extra, shared] : [shared, rulesTable(configDir, source), extra]
@@ -307,7 +312,7 @@ function planSync(home, only, warn = () => {}) {
       path.join(legacyClaude, 'AGENTS.md'),
     ]) checkParents(home, target)
     checkLegacyHooks(path.join(codex, 'hooks.json'), 'codex')
-    file(path.join(codex, 'AGENTS.md'), globalRules('codex', configDir, source))
+    file(path.join(codex, 'AGENTS.md'), globalRules('codex', configDir, source, { customSource: Boolean(envSource) }))
     file(path.join(codex, 'hooks.json'), hooks('codex', configDir))
     const agents = codexAgents(source)
     for (const [name, content] of agents) file(path.join(codex, 'agents', `${name}.toml`), content)
@@ -347,7 +352,7 @@ function planSync(home, only, warn = () => {}) {
     const agyRulesDir = path.join(agy, 'rules')
     checkParents(home, path.join(agyRulesDir, 'entry'))
     checkLegacyHooks(path.join(agy, 'hooks.json'), 'agy')
-    const agents = globalRules('agy', configDir, source)
+    const agents = globalRules('agy', configDir, source, { customSource: Boolean(envSource) })
     const rules = agyRules(source)
     checkAgySizes([['AGENTS.md', agents], ...[...rules].map(([name, content]) => [`rules/${name}`, content])], warn)
     file(path.join(agy, 'AGENTS.md'), agents)

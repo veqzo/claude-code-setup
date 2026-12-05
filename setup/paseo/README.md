@@ -5,6 +5,7 @@ The Paseo daemon reads `~/.paseo/config.json` as plain JSON. This folder holds t
 | File | Content |
 | --- | --- |
 | `config.base.jsonc` | Settings for every host: relay, profiles, providers, plugins |
+| `presets/*.jsonc` | Provider presets: `both` (default), `claude-only`, `agy-only` |
 | `hosts/windows-pc.jsonc` | Host #1, the Windows PC |
 | `hosts/macbook.jsonc` | MacBook running Paseo Desktop with local Claude and Antigravity agents |
 | `hosts/vps.jsonc` | Host #2, the container on the VPS |
@@ -13,12 +14,12 @@ The Paseo daemon reads `~/.paseo/config.json` as plain JSON. This folder holds t
 
 ## Build
 
-Short way: `node ~/.claude/scripts/setup/apply.js --host windows-pc` pulls `~/.claude`, runs the agent sync and runs the steps below. It asks you to quit the app and writes only after the daemon is down. On the VPS host use `docker/paseo-vps/apply.sh`.
+Short way: `node ~/.claude/scripts/setup/apply.js --host windows-pc [--preset both|claude-only|agy-only]` pulls `~/.claude`, runs the agent sync and runs the steps below. It asks you to quit the app and writes only after the daemon is down. On the VPS host use `docker/paseo-vps/apply.sh`.
 
 By hand:
 
 1. Stop the daemon (Desktop: quit the app; VPS: `docker compose stop paseo`).
-2. Preview: `node ~/.claude/scripts/paseo/build-config.js --host windows-pc --dry-run`
+2. Preview: `node ~/.claude/scripts/paseo/build-config.js --host windows-pc [--preset both|claude-only|agy-only] --dry-run` (or set `PASEO_CONFIG_PRESET`).
 3. Write: the same command without `--dry-run`. The old file stays as `config.json.bak`.
 4. Start the daemon again.
 

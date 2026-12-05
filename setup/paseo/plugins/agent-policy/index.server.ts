@@ -322,10 +322,12 @@ export default function contribute(
 
   const pollAll = async (values: Settings) => {
     const now = nowDate();
-    const shouldPollGemini = !guard.authBlocked || guard.canRecheckAuthOnTimer(values, now);
+    const shouldPollGemini =
+      values.providerMode !== "claude-only" && (!guard.authBlocked || guard.canRecheckAuthOnTimer(values, now));
+    const shouldPollClaude = values.providerMode !== "antigravity-only" && Boolean(lastPaseo);
     await Promise.all([
       shouldPollGemini ? pollGemini(values) : undefined,
-      lastPaseo ? guard.pollClaude(lastPaseo) : undefined,
+      shouldPollClaude && lastPaseo ? guard.pollClaude(lastPaseo) : undefined,
     ]);
     announceCaps(values);
   };
@@ -337,7 +339,11 @@ export default function contribute(
     if (!previous || previous.pollSeconds !== values.pollSeconds || !timer) {
       startTimer(values);
     }
-    if (!guard.authBlocked && (!previous || previous.geminiUsageGroups !== values.geminiUsageGroups)) {
+    if (
+      values.providerMode !== "claude-only" &&
+      !guard.authBlocked &&
+      (!previous || previous.geminiUsageGroups !== values.geminiUsageGroups || previous.providerMode === "claude-only")
+    ) {
       void pollGemini(values);
     }
   };
@@ -365,10 +371,15 @@ export default function contribute(
     input: z.object({}),
     async discover(scope) {
       if (scope.kind === "session" && scope.provider !== GEMINI) return [];
+      const settingsNow = await values().catch(() => null);
+      if (settingsNow?.providerMode === "claude-only") return [];
       return [{ key: "active", label: "Antigravity", provider: GEMINI, input: {} }];
     },
     async fetch() {
       const settingsNow = await values();
+      if (settingsNow.providerMode === "claude-only") {
+        return { status: "error", error: "Antigravity is disabled (claude-only mode)" };
+      }
       if (!guard.authBlocked && guard.geminiStale(settingsNow, nowDate())) {
         await pollGemini(settingsNow);
       }
@@ -424,10 +435,12 @@ export default function contribute(
     const settingsNow = await values();
     const checkedAt = nowDate();
     const pollGeminiUpfront =
-      !guard.gemini ||
-      ((provider === GEMINI || settingsNow.providerMode === "antigravity-only") && guard.canRecheckAuth(checkedAt));
+      settingsNow.providerMode !== "claude-only" &&
+      (!guard.gemini ||
+        ((provider === GEMINI || settingsNow.providerMode === "antigravity-only") && guard.canRecheckAuth(checkedAt)));
+    const pollClaudeUpfront = settingsNow.providerMode !== "antigravity-only" && guard.claudeStale(settingsNow, checkedAt);
     await Promise.all([
-      guard.claudeStale(settingsNow, checkedAt) ? guard.pollClaude(paseo) : undefined,
+      pollClaudeUpfront ? guard.pollClaude(paseo) : undefined,
       pollGeminiUpfront ? pollGemini(settingsNow) : undefined,
     ]);
     if (
@@ -582,7 +595,7 @@ export default function contribute(
     if (outcome.kind === "canceled" || !current) return;
     const provider = agent.provider;
     if (provider !== GEMINI && provider !== CLAUDE) return;
-    if (provider === CLAUDE && guard.claudeStale(current, nowDate())) {
+    if (provider === CLAUDE && current.providerMode !== "antigravity-only" && guard.claudeStale(current, nowDate())) {
       await guard.pollClaude(paseo);
       announceCaps(current);
     }
@@ -607,6 +620,7 @@ export default function contribute(
     announceCaps(current, { provider, agentId: agent.id });
 
     const settingsNow = current;
+    if (settingsNow.providerMode !== "auto") return;
     await handoff
       .handleLimit({
         agent,
@@ -690,7 +704,10 @@ export default function contribute(
   server.handle(refreshStatus, async (_input, { paseo }) => {
     rememberPaseo(paseo);
     const settingsNow = await values();
-    await Promise.all([pollGemini(settingsNow, { manual: true }), guard.pollClaude(paseo)]);
+    await Promise.all([
+      settingsNow.providerMode !== "claude-only" ? pollGemini(settingsNow, { manual: true }) : undefined,
+      settingsNow.providerMode !== "antigravity-only" ? guard.pollClaude(paseo) : undefined,
+    ]);
     announceCaps(settingsNow);
     if (!timer) {
       startTimer(settingsNow);

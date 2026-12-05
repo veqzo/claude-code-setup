@@ -7,7 +7,7 @@
 //   3. rebuilds ~/.paseo/config.json with scripts/paseo/build-config.js when it is stale
 //
 // Usage:
-//   node ~/.claude/scripts/setup/apply.js --host windows-pc [--dry-run]
+//   node ~/.claude/scripts/setup/apply.js --host windows-pc [--preset both|claude-only|agy-only] [--dry-run]
 //
 // Without --host the Paseo step is skipped (for machines without a Paseo host).
 // The script never stops Paseo itself: the app can host running agent sessions.
@@ -110,11 +110,12 @@ async function apply(options, deps) {
   if (!options.host) {
     step('paseo', 'skipped', 'no --host given')
   } else {
-    const checked = deps.node(BUILD, ['--host', options.host, '--check'])
+    const presetArgs = options.preset ? ['--preset', options.preset] : []
+    const checked = deps.node(BUILD, ['--host', options.host, ...presetArgs, '--check'])
     output(checked)
     if (checked.status === 0) {
       step('paseo', 'ok', 'config is up to date')
-    } else if (!checked.stdout.includes('Changed keys')) {
+    } else if (!checked.stdout.includes('Changed keys') && !checked.stdout.includes('Changed agent-policy keys')) {
       step('paseo', 'failed', 'build-config.js --check failed')
     } else if (options.dryRun) {
       step('paseo', 'preview', 'config is stale, nothing written')
@@ -128,7 +129,7 @@ async function apply(options, deps) {
       if (up) {
         step('paseo', 'failed', 'the daemon is still running, nothing written')
       } else {
-        const written = deps.node(BUILD, ['--host', options.host])
+        const written = deps.node(BUILD, ['--host', options.host, ...presetArgs])
         output(written)
         if (written.status !== 0) step('paseo', 'failed', 'build-config.js failed')
         else step('paseo', 'changed', 'start the Paseo app again to load the new config')
@@ -146,11 +147,13 @@ async function main(argv = process.argv.slice(2)) {
     args: argv,
     options: {
       host: { type: 'string' },
+      preset: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
     },
   })
   const options = {
     host: values.host,
+    preset: values.preset,
     dryRun: values['dry-run'],
     branch: process.env.CLAUDE_CONFIG_BRANCH || 'master',
     pullOnly: process.env.CLAUDE_CONFIG_PULL_ONLY === 'true',

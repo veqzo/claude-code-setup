@@ -62,8 +62,10 @@ export function createPluginHarness(options: {
   now?: () => number;
   shouldFailPush?: () => boolean;
 }) {
+  type RegisteredUsageSource = Parameters<PluginServerContext["registerUsageSource"]>[0];
   const hooks = new Map<string, (payload: unknown, ctx: unknown) => Promise<unknown>>();
   const handlers = new Map<string, (input: unknown, ctx: unknown) => Promise<unknown>>();
+  const usageSources: RegisteredUsageSource[] = [];
   const pushed: Array<{ title: string; body: string; key?: string; open?: { type: string; agentId: string } }> = [];
   let claudeCalls = 0;
 
@@ -77,7 +79,9 @@ export function createPluginHarness(options: {
       handlers.set(contract.name, handler);
     },
     registerProvider: () => {},
-    registerUsageSource: () => {},
+    registerUsageSource: (source: RegisteredUsageSource) => {
+      usageSources.push(source);
+    },
     registerWorktreeManager: () => () => {},
     addHook: (name: string, fn: (payload: unknown, ctx: unknown) => Promise<unknown>) => {
       hooks.set(name, fn);
@@ -141,7 +145,7 @@ export function createPluginHarness(options: {
     },
   };
 
-  return { server, hooks, handlers, pushed, paseo, getClaudeCalls: () => claudeCalls };
+  return { server, hooks, handlers, usageSources, pushed, paseo, getClaudeCalls: () => claudeCalls };
 }
 
 /** Fake `agy usage`: fails with a Google sign-in error until `signIn()`, then reports usage. Counts calls. */

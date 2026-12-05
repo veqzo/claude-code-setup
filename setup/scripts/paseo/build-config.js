@@ -246,6 +246,9 @@ function mergeProfiles(base, over, { keepNull = false } = {}) {
     if (!baseProfiles.some((profile) => profile.id === item.id)) {
       throw new Error(`Unknown profile id "${item.id}" in override`)
     }
+    if (overrides.has(item.id)) {
+      throw new Error(`Duplicate profile id "${item.id}" in override`)
+    }
     overrides.set(item.id, item)
   }
   const merged = merge(base, over, { keepNull })
@@ -310,10 +313,12 @@ function readExisting(target) {
 
 function writeAtomic(target, text) {
   fs.mkdirSync(path.dirname(target), { recursive: true })
-  if (fs.existsSync(target)) fs.copyFileSync(target, `${target}.bak`)
+  const backedUp = fs.existsSync(target)
+  if (backedUp) fs.copyFileSync(target, `${target}.bak`)
   const temp = `${target}.${process.pid}.tmp`
   fs.writeFileSync(temp, text, { mode: 0o600 })
   fs.renameSync(temp, target)
+  return backedUp
 }
 
 /**
@@ -392,12 +397,13 @@ function main(argv = process.argv.slice(2)) {
     policyChanges = built.agentPolicy ? changedPaths(existingAgentPolicy ?? {}, built.agentPolicy) : []
   }
   if (changes.length) {
-    writeAtomic(target, `${JSON.stringify(built.config, null, 2)}\n`)
-    process.stdout.write(`Wrote ${target} (backup: config.json.bak). Restart the daemon to load it.\n`)
+    const backedUp = writeAtomic(target, `${JSON.stringify(built.config, null, 2)}\n`)
+    process.stdout.write(`Wrote ${target}${backedUp ? ' (backup: config.json.bak)' : ''}. Restart the daemon to load it.\n`)
   }
   if (built.agentPolicy && policyChanges.length) {
-    writeAtomic(policyFile, `${JSON.stringify(built.agentPolicy, null, 2)}\n`)
-    process.stdout.write(`Wrote ${policyFile} (backup: agent-policy.json.bak).\n`)
+    const backedUp = writeAtomic(policyFile, `${JSON.stringify(built.agentPolicy, null, 2)}\n`)
+    const restart = changes.length ? '' : ' Restart the daemon to load it.'
+    process.stdout.write(`Wrote ${policyFile}${backedUp ? ' (backup: agent-policy.json.bak)' : ''}.${restart}\n`)
   }
   return 0
 }

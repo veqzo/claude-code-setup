@@ -72,18 +72,23 @@ else
   git -C "$dir" checkout -q -f -B "$branch" --track "origin/$branch"
 fi
 
-echo "Antigravity configuration preview:"
-node "$dir/scripts/agents/sync-agents.js" --only agy --dry-run
-node "$dir/scripts/agents/sync-agents.js" --only agy
+preset="${PASEO_CONFIG_PRESET:-both}"
+if [[ "$preset" == "claude-only" ]]; then
+  echo "Skipping Antigravity configuration (preset claude-only)."
+else
+  echo "Antigravity configuration preview:"
+  node "$dir/scripts/agents/sync-agents.js" --only agy --dry-run
+  node "$dir/scripts/agents/sync-agents.js" --only agy
+fi
 
 echo
-echo "Paseo config preview (no file is written):"
-node "$dir/scripts/paseo/build-config.js" --host vps --dry-run
+echo "Paseo config preview (preset $preset, no file is written):"
+node "$dir/scripts/paseo/build-config.js" --host vps --preset "$preset" --dry-run
 
 cat <<'EOF'
 
 Next steps (see docker/paseo-vps/README.md):
   1. Write the Paseo config while the daemon is stopped.
-  2. Sign in to Claude Code and to each Google account for agy.
+  2. Sign in to the CLIs enabled by your preset (Claude Code and/or agy).
   3. Pair your devices with: paseo daemon pair
 EOF

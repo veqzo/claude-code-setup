@@ -3,14 +3,16 @@
 // This file is JSONC (comments and trailing commas are allowed). The daemon
 // itself reads plain JSON only, so never copy this file to ~/.paseo/config.json.
 // Build the real file with:
-//   node ~/.claude/scripts/paseo/build-config.js --host <windows-pc|macbook|vps>
-// The build merges this file, then paseo/hosts/<host>.jsonc, then the keys the
-// daemon owns (auth hash, pluginsEnabled, installed plugins), and validates the
-// result against paseo/schema/paseo.config.v1.json.
+//   node ~/.claude/scripts/paseo/build-config.js --host <windows-pc|macbook|vps> [--preset <both|claude-only|agy-only>]
+// The build merges this file, then paseo/presets/<preset>.jsonc, then
+// paseo/hosts/<host>.jsonc, then the keys the daemon owns (auth hash,
+// pluginsEnabled, installed plugins), and validates the result against
+// paseo/schema/paseo.config.v1.json.
 //
 // Merge rules (see scripts/paseo/build-config.js):
 // - Objects merge key by key. A later file wins.
-// - Arrays replace the earlier value. This repo owns daemon.agentProfiles.
+// - Arrays replace the earlier value, except daemon.agentProfiles, which merges
+//   profile overrides by id across presets and host files.
 // - null deletes the key from the result (used to drop old providers).
 // - Strings may use ${HOME} and ${CLAUDE_DIR} (the root of this repo). No other
 //   variables are expanded, so no secret can leak in from the environment.
