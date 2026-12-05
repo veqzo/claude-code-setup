@@ -1,4 +1,4 @@
-# 🛰️ Paseo with Claude Code and the Antigravity CLI
+# Paseo with Claude Code and the Antigravity CLI
 
 > [!NOTE]
 > Part of [claude-code-setup](../README.md). This page sets up the hosts and agents. The workflow that runs on them is in [workflow.md](workflow.md).
@@ -20,7 +20,7 @@ All files live under [`setup/`](../setup/) with the same paths they have in `~/.
 | Path | What it is |
 | --- | --- |
 | [`setup/paseo/`](../setup/paseo/) | Commented JSONC sources for `~/.paseo/config.json`: base config, one overlay per host, the pinned schema |
-| [`setup/paseo/plugins/quota-guard/`](../setup/paseo/plugins/quota-guard/README.md) | Paseo plugin: caps, role-based fallback, worker guard, read-only approvals, ticket handoff, ntfy alerts |
+| [`setup/paseo/plugins/agent-policy/`](../setup/paseo/plugins/agent-policy/README.md) | Paseo plugin: caps, role-based fallback, worker guard, read-only approvals, ticket handoff, ntfy alerts |
 | [`setup/paseo/plugins/github-repo-access/`](../setup/paseo/plugins/github-repo-access/) | Paseo plugin: checks if the VPS token can read a repo |
 | [`setup/scripts/paseo/build-config.js`](../setup/scripts/paseo/build-config.js) | Builds and validates `~/.paseo/config.json` from the JSONC sources |
 | [`setup/scripts/setup/apply.js`](../setup/scripts/setup/apply.js) | One command per machine: pull `~/.claude`, sync the agents, rebuild the Paseo config |
@@ -30,8 +30,8 @@ All files live under [`setup/`](../setup/) with the same paths they have in `~/.
 ## Accounts and cost
 
 - **Claude:** sign in on every host with the same Claude subscription. All hosts share its usage limit. Leave extra usage off if you do not want extra cost. Do not use an API key.
-- **Antigravity:** each host uses **one** Google account, signed in through the official Antigravity CLI (`agy`). Leave paid credits and pay-as-you-go off. Agents use Gemini models only, because the Claude and GPT models inside agy have a separate, small quota. quota-guard alerts when that quota goes up.
-- **Account switch:** always manual, with `/logout` and `/login` inside agy. quota-guard sends a hint at 85 % use, but it never switches accounts.
+- **Antigravity:** each host uses **one** Google account, signed in through the official Antigravity CLI (`agy`). Leave paid credits and pay-as-you-go off. Agents use Gemini models only, because the Claude and GPT models inside agy have a separate, small quota. agent-policy alerts when that quota goes up.
+- **Account switch:** always manual, with `/logout` and `/login` inside agy. agent-policy sends a hint at 85 % use, but it never switches accounts.
 - **Not Gemini CLI.** This setup uses `agy` (`~/.gemini/config/`, `~/.gemini/antigravity-cli/`), never `gemini` (`~/.gemini/settings.json`, `GEMINI.md`).
 
 > [!WARNING]
@@ -45,15 +45,15 @@ Paseo profiles are saved agent settings. `create_agent` has no profile parameter
 | --- | --- | --- | --- |
 | `planner` | Claude Opus, high thinking | plan | Plans in a Paseo session |
 | `orchestrator` | agy, Gemini Pro orchestrator | default | Runs the workflow when Claude is at its cap |
-| `explorer` | agy, Gemini, low thinking | plan, read-only | Broad search, research, reading other repos |
+| `explorer` | agy, Gemini, low thinking | auto, read-only | Broad search, research, reading other repos |
 | `implementer-fast` | agy, Gemini, low thinking | auto | Worker: one or two files with a clear test |
-| `implementer` | agy, Gemini, high thinking | auto | Worker: a normal ticket |
+| `implementer` | agy, Gemini, medium thinking | auto | Worker: a normal ticket |
 | `implementer-hard` | agy, Gemini Pro orchestrator | auto | Worker: multi-step tickets, refactors, hard bugs. Also the second opinion for `/paseo-advisor` |
 | `implementer-claude` | Claude Sonnet | accept edits | Worker when agy is at its cap |
-| `reviewer` | agy, Gemini | plan, read-only | First review of a diff |
-| `reviewer-claude` | Claude Sonnet | plan, read-only | Review of security, data and release diffs |
+| `reviewer` | agy, Gemini | auto, read-only | First review of a diff |
+| `reviewer-claude` | Claude Sonnet | auto, read-only | Review of security, data and release diffs |
 
-Every `implementer*` profile starts with the same system prompt: *"You are a worker. Implement the ticket in the brief. Start no other agents."* Read-only profiles start with `Read-only review.`, which quota-guard uses to detect them. Exact model ids are in [`config.base.jsonc`](../setup/paseo/config.base.jsonc). Check them after CLI updates in **Settings → Providers**.
+Every `implementer*` profile starts with the same system prompt: *"You are a worker. Implement the ticket in the brief. Start no other agents."* Read-only profiles start with `Read-only review.`, which agent-policy uses to detect them. Each read-only agent runs in its own Paseo worktree from the branch it reads, and the orchestrator archives that workspace after it reads the result. Exact model ids are in [`config.base.jsonc`](../setup/paseo/config.base.jsonc). Check them after CLI updates in **Settings → Providers**.
 
 ## Provider availability
 
@@ -62,14 +62,14 @@ The workflow uses two roles, not two providers. All state lives in tickets and b
 | | Both providers | agy only (Claude at its cap) | Claude only (agy at its cap) |
 | --- | --- | --- | --- |
 | Orchestrator | Claude Opus, main session | Paseo `orchestrator` profile | Claude Opus, main session |
-| Workers | agy `implementer*` | agy `implementer*` | quota-guard swaps: implementer → Sonnet, explorer → Haiku |
+| Workers | agy `implementer*` | agy `implementer*` | agent-policy swaps: implementer → Sonnet, explorer → Haiku |
 | Reviewer | `reviewer` | `reviewer` | `reviewer-claude` |
 
-I pick the orchestrator side by hand: I open the side that has quota. quota-guard's ntfy message tells me when Claude reaches its limit. For each **new** agent, quota-guard picks the provider.
+I pick the orchestrator side by hand: I open the side that has quota. agent-policy's ntfy message tells me when Claude reaches its limit. For each **new** agent, agent-policy picks the provider.
 
-## quota-guard
+## agent-policy
 
-[quota-guard](../setup/paseo/plugins/quota-guard/README.md) runs inside the Paseo daemon.
+[agent-policy](../setup/paseo/plugins/agent-policy/README.md) runs inside the Paseo daemon.
 
 | Feature | What it does |
 | --- | --- |
@@ -77,7 +77,7 @@ I pick the orchestrator side by hand: I open the side that has quota. quota-guar
 | Role fallback | At the cap, the agent starts on the other provider with a model per role: orchestrator → Opus, implementer → Sonnet, explorer → Haiku, reviewer → the `reviewer-claude` profile. Both at the cap: the agent is blocked. A fallback never raises autonomy. |
 | Model allowlist | agy agents may use only the Gemini models in `geminiModels`. Others are rewritten to the fallback model. |
 | Worker guard | Blocks `implementer*`, `explorer` and `reviewer*` agents from starting agents or creating workspaces. |
-| Read-only approvals | For read-only profiles, auto-approves a shell command only when a strict grammar proves it reads and nothing else. Everything else waits for me. |
+| Read-only approvals | For read-only profiles, approves read, list and search calls, read-only shell commands (checked by a strict grammar) and the `check` script at once. It denies every other request at once with a hint, so no request waits for me. |
 | Ticket handoff | Optional. When an agent hits a usage limit in the middle of a turn and names a ticket, a replacement starts on the other provider in the same worktree with `Continue #<n>`. Once per ticket. |
 | Alerts | Cap, fallback, guard and quota messages go to ntfy (`NTFY_URL`, optional `NTFY_TOKEN`). |
 
@@ -107,13 +107,13 @@ Tested with Paseo 0.18.2, Claude Code 2.1.331 and agy 1.5.22.
 
    The script pulls `~/.claude`, runs `sync-agents.js` and checks `~/.paseo/config.json`. If the file is stale, it asks you to quit Paseo (**tray icon → Quit**). It never stops Paseo itself. Each step reports `ok`, `changed`, `preview`, `skipped` or `failed`. The last line must be `Done.`. Use the same script for every later update.
 
-5. Set the absolute agy path for quota-guard, then restart Paseo:
+5. Set the absolute agy path for agent-policy, then restart Paseo:
 
    ```powershell
    [Environment]::SetEnvironmentVariable('AGY_COMMAND', (Get-Command agy).Source, 'User')
    ```
 
-6. In **Settings → Plugins**, allow plugin execution and enable **quota-guard**. Check that **Usage** shows values for both providers.
+6. In **Settings → Plugins**, allow plugin execution and enable **agent-policy**. Check that **Usage** shows values for both providers.
 7. Create a pairing link in **Settings → Host → Devices → Relay**. See [Paseo: connectivity](https://paseo.sh/docs/connectivity) and [security](https://paseo.sh/docs/security).
 
 On a Mac, `bash ~/.claude/scripts/setup/macbook.sh preview` and `... apply` do the same with `--host macbook`.
@@ -211,8 +211,8 @@ The `ask` rules in [`settings.json`](../setup/settings.json) make these dialogs 
 | --- | --- |
 | Provider not available | Diagnostics in **Settings → Providers**, absolute CLI path, version, sign-in, restart Paseo Desktop |
 | Relay does not connect | Daemon runs, relay is on, outbound traffic works. Create a new pairing link. |
-| quota-guard missing | Plugin execution allowed, plugin path exists on this host, plugin log |
-| No Gemini numbers | `agy usage --json` as the daemon user. After an auth error, polling pauses until a manual **Refresh** in **Settings → Quota guard**. |
+| agent-policy missing | Plugin execution allowed, plugin path exists on this host, plugin log |
+| No Gemini numbers | `agy usage --json` as the daemon user. After an auth error, agent-policy re-checks on the next agent start and on its poll timer. **Settings → Agent policy → Refresh** checks at once. |
 | A worker cannot start an agent | Intended. The worker guard blocks it. The orchestrator starts agents. |
 | `[pull] skipped` | `~/.claude` is not on `master`. Switch the branch or set `CLAUDE_CONFIG_BRANCH`. |
 | `[pull] failed` | `~/.claude` has local commits, so a fast-forward is not possible. Push or drop them. |

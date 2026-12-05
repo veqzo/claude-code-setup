@@ -47,7 +47,7 @@ What is in it:
 | `setup/settings.json` | Permissions (deny, ask, allow), auto mode environment, plugins, model, env | Template for `~/.claude/settings.json` |
 | `setup/settings.sync-hooks.json`, `setup/scripts/hooks/`, `setup/scripts/lib/`, `setup/claude-dir.gitignore` | Optional sync of `~/.claude` with the user's own private git repo | `~/.claude/` (only if the user wants sync) |
 | `setup/scripts/agents/` | `sync-agents.js`: writes the same rules, skills and hooks into the Codex and agy (Antigravity CLI) config | `~/.claude/scripts/agents/` (only for Codex or agy) |
-| `setup/paseo/`, `setup/scripts/paseo/`, `setup/scripts/setup/`, `setup/docker/paseo-vps/` | Optional Paseo multi-agent setup: config sources, the `quota-guard` and GitHub plugins, the config builder, the apply scripts and a VPS container | Only with step 7.6, see `docs/paseo.md` |
+| `setup/paseo/`, `setup/scripts/paseo/`, `setup/scripts/setup/`, `setup/docker/paseo-vps/` | Optional Paseo multi-agent setup: config sources, the `agent-policy` and GitHub plugins, the config builder, the apply scripts and a VPS container | Only with step 7.6, see `docs/paseo.md` |
 
 Read `README.md`, `docs/reference.md`, `docs/workflow.md` and, if the user wants Paseo, `docs/paseo.md` in the clone. They explain why each part exists.
 
@@ -78,7 +78,7 @@ Ask in rounds of up to five numbered questions. Give your recommended answer wit
    - The plugin (recommended: yes).
    - `CLAUDE.md` and rules.
    - Permissions and auto mode.
-   - The GitHub Issues workflow (`/to-spec`, `/to-tickets`, `/implement`, `/review`, `/fix-review`). It needs GitHub and `gh`. Recommended: yes, if they use GitHub Issues. See step 7.7.
+   - The GitHub Issues workflow (`/to-spec`, `/to-tickets`, `/implement`, `/review`). It needs GitHub and `gh`. Recommended: yes, if they use GitHub Issues. See step 7.7.
    - Sync of `~/.claude` between machines with their own **private** repo (optional, see step 7.5).
    - Paseo with a second agent such as Gemini (optional, see step 7.6; recommended: no, unless they already use Paseo or ask for it).
    - Codex (skills and `AGENTS.md`).
@@ -149,7 +149,7 @@ Copy these from `~/.claude` (where they exist) to `~/.claude.backup-<YYYYMMDD-HH
 
 If `codex` is not installed, ask whether to write the files anyway.
 
-1. **Skills:** copy each folder from `plugin/skills/` to `~/.agents/skills/` (the current user skills folder; `~/.codex/skills/` is the old one). Keep each folder whole, with its `LICENSE`, its scripts and, where there is one, its `agents/openai.yaml` (only some skills have one). Do not copy the skills with `disable-model-invocation: true` in their frontmatter (`ship`, `release`, `fix-review`, `handoff`, `implement`, `implement-spec`, `to-spec`, `to-tickets`, `triage`, `retro`, `grill-with-docs`, `improve-codebase-architecture`, `setup-matt-pocock-skills`): they are manual-only in Claude Code, and Codex may not honor that. Check the frontmatter, the list can change. If a folder with the same name exists, ask before you replace it. Also copy `plugin/skills/THIRD_PARTY_NOTICES.md` next to them.
+1. **Skills:** copy each folder from `plugin/skills/` to `~/.agents/skills/` (the current user skills folder; `~/.codex/skills/` is the old one). Keep each folder whole, with its `LICENSE`, its scripts and, where there is one, its `agents/openai.yaml` (only some skills have one). Do not copy the skills with `disable-model-invocation: true` in their frontmatter (`ship`, `release`, `open-source`, `handoff`, `implement`, `implement-spec`, `to-spec`, `to-tickets`, `triage`, `retro`, `grill-with-docs`, `improve-codebase-architecture`, `setup-matt-pocock-skills`): they are manual-only in Claude Code, and Codex may not honor that. Check the frontmatter, the list can change. If a folder with the same name exists, ask before you replace it. Also copy `plugin/skills/THIRD_PARTY_NOTICES.md` next to them.
 2. **`AGENTS.md`:** write `~/.codex/AGENTS.md` from the same preferences as `CLAUDE.md`. If one exists, merge the same way as `CLAUDE.md` in step 7.2. Codex has no `paths:`-scoped rules, so add a short section per stack with the most important points from the matching rules. Keep it short. Leave out Claude-only parts (hooks, permissions, plugins, subagent models).
 3. Alternative: if the user installed the sync scripts, `node ~/.claude/scripts/agents/sync-agents.js --only codex` does steps 8.1 and 8.2 from `~/.claude`. Run it with the user's approval, and show what it wrote.
 4. Hooks, permissions, the plugin and the band do not exist in Codex in the same form. Say so in the report.

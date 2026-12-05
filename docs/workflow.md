@@ -1,4 +1,4 @@
-# 🧭 The GitHub Issues workflow
+# The GitHub Issues workflow
 
 > [!NOTE]
 > Part of [claude-code-setup](../README.md). This page shows how a feature goes from an idea to a merged PR. The agents and hosts behind it are in [paseo.md](paseo.md). The skills are in [`plugin/skills/`](../plugin/skills).
@@ -28,7 +28,7 @@ flowchart TD
         W3["implementer-hard<br/>ticket #14"]
     end
     subgraph Ship["4 · Review and ship"]
-        R["/review"] --> F["/fix-review"] --> P["/pr · /ship"]
+        R["/review"] --> P["/pr · /ship"]
     end
     Shape --> Plan
     T -->|ready-for-agent| Build
@@ -92,18 +92,19 @@ Use `/grilling` alone when you only want to stress-test a decision and need no d
 
 `/implement` does the same for one ticket in the current session.
 
-Workers never push, never change tests to make them pass, and never start other agents. The last rule is enforced by quota-guard, not only by the prompt.
+Workers never push, never change tests to make them pass, and never start other agents. The last rule is enforced by the agent-policy plugin, not only by the prompt.
 
-### 5. Review and fix
+### 5. Review
 
-`/review` compares the integration branch with a fixed point (the merge-base, a commit or a tag) on two axes:
+`/review` compares the integration branch with a fixed point (the merge-base, a commit or a tag). Three reviewer passes run in parallel:
 
+- **Bugs**: logic errors, races, edge cases, regressions.
 - **Standards**: does the code follow the repo's own rules?
 - **Spec**: does it do what the spec says, no more and no less?
 
-With Paseo, the read-only `reviewer` profile does the first pass, and `reviewer-claude` takes security, data and release diffs.
+With Paseo, the passes run as read-only `reviewer` agents, each in its own worktree. `reviewer-claude` takes security, data and release diffs.
 
-`/fix-review` then works through the findings in a fixed order. It posts them as one table on the ticket, sorts them by severity, groups related ones, fixes each group test-first (nits without a test) with one commit per group, and moves out-of-scope findings into new issues. A handoff can read the findings from the ticket comment.
+A review has at most three rounds. Round 1 reads the whole branch. Rounds 2 and 3 read only the fix commits of the round before and look for bugs that a fix caused. Only an important finding (a bug, a hard break of a rule, a wrong spec implementation) starts a new round. A nit is listed once, and I choose which ones to fix. After three rounds with open important findings, the review stops and asks me.
 
 ### 6. Ship
 

@@ -1,4 +1,4 @@
-# 📚 Reference
+# Reference
 
 > [!NOTE]
 > Details behind the [README](../README.md): every rule, agent, command, skill and hook, the permission lists, the settings and the sync. The workflow is in [workflow.md](workflow.md), the multi-agent hosts in [paseo.md](paseo.md), the command guard in [bash-guard.md](bash-guard.md). To install, see [INSTALL.md](../INSTALL.md).
@@ -8,15 +8,15 @@ The repo has two parts:
 - [`plugin/`](../plugin) is the plugin `veqzo-setup` (marketplace `veqzo`): skills, the subagent, `/verify`, the hooks and the status band. `claude plugin install` installs it, and it updates itself.
 - [`setup/`](../setup) is what goes into `~/.claude` and becomes yours after the install: `CLAUDE.md`, rules, `settings.json`, the agent sync, the Paseo setup and the optional sync hooks. A plugin cannot ship rules, permissions or auto mode settings, so these are separate. The files keep their paths relative to `~/.claude`, because the scripts resolve paths from there.
 
-## 📌 CLAUDE.md
+## CLAUDE.md
 
-[`setup/CLAUDE.md`](../setup/CLAUDE.md) is always loaded, so it stays short (about 60 lines, 4.8 KB).
+[`setup/CLAUDE.md`](../setup/CLAUDE.md) is always loaded, so it stays short (about 60 lines, 4.7 KB).
 
 | Section | Content |
 |---|---|
-| Stack and preferences | Languages, databases, infra, secret manager, machines, IDEs. Stack detail lives in rules. |
+| Stack and preferences | Languages, infra, secret manager, machines, toolchain detection. Stack detail lives in rules. |
 | GitHub | `gh` only, small outputs with `--json` and `--jq`, approvals per `rules/git-workflow.md` |
-| Working style | Plan first, run `/verify`, RTK for long shell output, the subagent allowlist, one task per session with `/handoff` |
+| Working style | Plan first, run `/verify`, RTK for long shell output, the subagent allowlist, one task per session, `/handoff` only for unfinished work |
 | Delegation | Work lives in GitHub Issues. Reading and building go to agy through Paseo profiles. Workers use their own worktree and never commit on `main`. |
 | Shell on Windows | Git Bash pitfalls: no `/tmp`, `git commit -m` instead of `-F`, quoting for `jq` |
 | Answers | Simplified Technical English, result first, plain text for messages in my name |
@@ -28,7 +28,7 @@ Two kinds of marked blocks control what other agents get:
 
 Remove the Delegation section if you do not use Paseo.
 
-## 📏 Rules
+## Rules
 
 In [`setup/rules/`](../setup/rules). Copy only the ones that match your stack. A rule with `paths:` loads only when Claude reads a matching file.
 
@@ -48,7 +48,7 @@ In [`setup/rules/`](../setup/rules). Copy only the ones that match your stack. A
 
 Dokploy adds the basic Traefik labels itself when a domain is set in its Domains tab, so `docker.md` tells Claude **not** to add them.
 
-## 🧰 Skills
+## Skills
 
 The plugin ships 26 skills in [`plugin/skills/`](../plugin/skills). Each folder keeps its license. [`THIRD_PARTY_NOTICES.md`](../plugin/skills/THIRD_PARTY_NOTICES.md) lists the upstream and commit of each one. Skills marked *manual* have `disable-model-invocation: true`: only `/name` starts them, and their description costs no context.
 
@@ -60,7 +60,7 @@ The plugin ships 26 skills in [`plugin/skills/`](../plugin/skills). Each folder 
 | `to-tickets` | manual | Split a spec into sub-issues with blocking links |
 | `implement-spec` | manual | Build all tickets of a spec: Paseo workers per ticket, one integration branch |
 | `implement` | manual | Build one ticket test-first, with progress comments |
-| `review` | | Review against a fixed point on two axes: Standards and Spec |
+| `review` | | Bugs, Standards and Spec passes against a fixed point, at most three rounds |
 | `pr` | | Write a PR body |
 | `triage` | manual | Move incoming issues and PRs through triage states |
 | `retro` | manual | Suggest environment fixes after a session |
@@ -75,14 +75,14 @@ The plugin ships 26 skills in [`plugin/skills/`](../plugin/skills). Each folder 
 
 | Skill | | Purpose |
 |---|---|---|
-| `fix-review` | manual | Fix review findings in a fixed order: post them on the ticket, sort, group, fix each group test-first, one commit per group |
+| `open-source` | manual | Prepare a repo for public launch: README from a template, a full-history secret scan, community files, the About box |
 | `ship` | manual | Commit, check, and push the current feature branch. Calling it is the approval for that one push. Never `main`, never a force push. |
 | `release` | manual | Bump the version, write the changelog, tag. Asks before each push. |
 | `worktree-setup` | | Write `paseo.json` so Paseo worktrees install dependencies and get a `check` script |
 
 The Pocock skills are vendored from a pinned commit. Local changes are kept as patch files in [`plugin/skills/_patches/`](../plugin/skills/_patches), so each skill can be compared with upstream. The Paseo skills (`/paseo`, `/paseo-handoff`, `/paseo-advisor`, ...) come with Paseo and are not in this plugin.
 
-## 🤖 Agents
+## Agents
 
 In [`plugin/agents/`](../plugin/agents). With the plugin it shows up as `veqzo-setup:security-reviewer`.
 
@@ -90,9 +90,9 @@ In [`plugin/agents/`](../plugin/agents). With the plugin it shows up as `veqzo-s
 |---|---|---|---|
 | `security-reviewer` | opus | Read, Grep, Glob, Bash (no edits) | App checks plus an infrastructure checklist: Dockerfile, Compose, Traefik and Dokploy, MongoDB, OpenBao, Discord bots. Reports, never edits. |
 
-There are no other custom agents. Planning happens in plan mode, reading in the Paseo `explorer`, reviews in `/review` and the Paseo reviewers. `agent-guard.js` enforces this: `Explore` runs on Haiku, `security-reviewer` on Opus, `web-fetch` passes, and every other subagent type asks first.
+There are no other custom agents. Planning happens in plan mode, reading in the Paseo `explorer`, reviews in `/review` and the Paseo reviewers. `agent-guard.js` enforces this: `Explore` runs on Haiku, `security-reviewer` on Opus, `web-fetch` passes, and every other subagent type is denied with a hint to the Paseo profiles.
 
-## ⌨️ Commands
+## Commands
 
 | Command | Purpose |
 |---|---|
@@ -102,14 +102,14 @@ It detects the toolchain from `pyproject.toml` and `uv.lock`, `build.gradle.kts`
 
 The status band adds `/config-sync` (fetch and show the sync state of `~/.claude`) and `/auto-denials` (list the auto mode blocks of this session).
 
-## 🪝 Hooks
+## Hooks
 
 The guard and format hooks come with the plugin ([`plugin/hooks/hooks.json`](../plugin/hooks/hooks.json)). The two sync hooks are optional and go into `settings.json` ([`setup/settings.sync-hooks.json`](../setup/settings.sync-hooks.json)). `disableAllHooks: true` in `settings.json` turns all of them off.
 
 | Event | Matcher | Script | What it does |
 |---|---|---|---|
 | PreToolUse | `Bash\|PowerShell` | `bash-guard.js` | Blocks dangerous commands and shell reads of real `.env` files. Scans for secrets before `git commit`. |
-| PreToolUse | `Agent\|Task` | `agent-guard.js` | Pins subagent models and asks before unlisted subagent types |
+| PreToolUse | `Agent\|Task` | `agent-guard.js` | Pins subagent models and denies unlisted subagent types |
 | PostToolUse | `Edit\|Write` | `format-on-edit.js` | Formats the edited file with the project's own formatter |
 | SessionStart | `startup\|resume` | `sync.sh` | Optional. Pulls the config repo, only on `master` |
 | SessionEnd | all | `push.sh` | Optional. Runs `secret-gate.js`, then commits and pushes, only on `master` |
@@ -132,7 +132,7 @@ The patterns live in `plugin/scripts/lib/danger-patterns.js` and `secret-scan.js
 | `Explore` | allowed, model set to `haiku` |
 | `security-reviewer` | allowed, model set to `opus` |
 | `web-fetch` | allowed unchanged |
-| anything else | asks, with the reason from `CLAUDE.md` |
+| anything else | denied, with a hint to use a Paseo profile instead |
 
 Change the two lists at the top of the script if your `CLAUDE.md` allows other agents.
 
@@ -161,7 +161,7 @@ The scripts carry no repo name. `sync.sh` reads `CLAUDE_CONFIG_REPO` (`owner/nam
 
 The plugin mod (`plugin/hooks/register.tsx`) draws one line above the prompt: the sync state of `~/.claude` (behind, not pushed, local changes, last hook failure) and the auto mode blocks of the session with a **Clear** button. Without a git repo in `~/.claude` it shows only the blocks.
 
-## 🔐 Permissions
+## Permissions
 
 Evaluation order is **deny, then ask, then allow**. An `allow` cannot override a `deny` or an `ask`. Each rule exists for both the `Bash` and the `PowerShell` tool. Counts: 178 allow, 106 deny, 72 ask. `defaultMode` is `auto`, so the auto mode classifier decides everything that no rule covers.
 
@@ -190,7 +190,7 @@ Broad rules such as `python *`, `node *`, `npx *` and `gh:*` are deliberately ab
 > [!IMPORTANT]
 > Shell rules match command text. They are not a security boundary: another spelling or `sh -c` can get around them. That is why `bash-guard.js` exists as a second layer. For hard isolation, use the OS sandbox or a container such as the Paseo VPS host.
 
-## 🔌 Plugins and MCP
+## Plugins and MCP
 
 | Plugin | Why |
 |---|---|
@@ -201,14 +201,14 @@ Broad rules such as `python *`, `node *`, `npx *` and `gh:*` are deliberately ab
 
 All except this plugin come from `anthropics/claude-plugins-official`. Other MCP servers: a self-hosted Scrapling server for blocked pages, and the Paseo MCP inside Paseo sessions. GitHub goes through `gh`, not an MCP server. `disableClaudeAiConnectors` is `true`.
 
-## 🎛️ Models and settings
+## Models and settings
 
 | Setting | Value | Reason |
 |---|---|---|
 | `model` | `sonnet` | Cheap default for daily work |
-| `modelSettings` | Opus `high`, Haiku `low` effort | Opus plans and reviews, Haiku searches |
+| `modelSettings` | Opus `medium`, Haiku `low` effort | Opus plans and reviews, Haiku searches |
 | `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | `80` | Compact before the window gets crowded |
-| `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` | `200k` | Compaction measured against 200k tokens, also on larger windows |
+| `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` | `350k` | Compaction measured against 350k tokens, also on larger windows |
 | `env.IMPECCABLE_*` | `1` | No telemetry and update checks in impeccable |
 | `permissions.defaultMode` | `auto` | A classifier handles routine actions. Deny and ask rules still apply. |
 | `autoMode.environment` | `$defaults` + my context | Tells the classifier which GitHub account, secret manager, deploy targets and MCP servers are trusted, and which hosts are sensitive |
@@ -218,7 +218,7 @@ All except this plugin come from `anthropics/claude-plugins-official`. Other MCP
 
 `settings.json` uses model aliases, so it does not go stale. The Paseo profiles need exact model ids. Check them after CLI updates.
 
-## 🔄 Agent sync and apply scripts
+## Agent sync and apply scripts
 
 | Script | What it does |
 |---|---|
@@ -228,7 +228,7 @@ All except this plugin come from `anthropics/claude-plugins-official`. Other MCP
 | [`build-config.js`](../setup/scripts/paseo/build-config.js) | Merges the JSONC sources, validates them against the pinned schema, keeps local secrets of the old file, writes `~/.paseo/config.json` |
 | [`apply.sh`](../setup/docker/paseo-vps/apply.sh) | The same for the VPS container. Runs on the VPS host and asks before it restarts the container. |
 
-## 🔄 Sync across machines
+## Sync across machines
 
 On my machines `~/.claude` is a private git repo (branch `master`). This public repo is built from it by a weekly export. Its `.gitignore` is a **whitelist**: everything is ignored (`*`), and only config is added back. The same file is [`setup/claude-dir.gitignore`](../setup/claude-dir.gitignore).
 
@@ -250,7 +250,7 @@ The VPS host pulls the same repo with a read-only token and never pushes. Do not
 
 The weekly GitHub Action pushes the result to a branch and opens a PR. Nothing reaches `main` without a review.
 
-## 💻 Setting up a new machine
+## Setting up a new machine
 
 The easy way: give [INSTALL.md](../INSTALL.md) to Claude Code. By hand:
 
@@ -265,7 +265,7 @@ The easy way: give [INSTALL.md](../INSTALL.md) to Claude Code. By hand:
    claude mcp add --scope user --transport http scrapling https://<your-scrapling-host>/mcp
    ```
 
-## 🛠️ Maintaining the setup
+## Maintaining the setup
 
 - **New rule:** `rules/<name>.md` with a `paths:` list in the frontmatter. Quote the globs and use a YAML list. A rule without `paths:` is always loaded, so keep those few and short.
 - **New skill:** `skills/<name>/SKILL.md` with `name` and `description`, plus a `LICENSE`. Run `sync-agents.js` so agy and Codex get it.
@@ -275,7 +275,7 @@ The easy way: give [INSTALL.md](../INSTALL.md) to Claude Code. By hand:
 - **Paseo change:** edit the JSONC sources, never `~/.paseo/config.json`, then run the apply script on each host.
 - **Next sync preview:** `git -C ~/.claude add -n -A`.
 
-## ⚠️ Known limits
+## Known limits
 
 - **SessionEnd budget:** SessionEnd hooks get a short time budget. If pushes do not happen, `push.sh` may be cut off. It also runs on every `/clear`.
 - Shell rules are best effort, see Permissions above.
@@ -285,7 +285,7 @@ The easy way: give [INSTALL.md](../INSTALL.md) to Claude Code. By hand:
 - The Paseo setup was tested with Paseo 0.18.2 and agy 1.5.22 and 1.5.23. Newer versions can change the config schema or CLI flags.
 - Running agy inside Paseo can violate Google's Antigravity terms for consumer plans. See [paseo.md](paseo.md#accounts-and-cost).
 
-## ⏪ Rollback
+## Rollback
 
 - One file: `git -C ~/.claude checkout HEAD -- <path>`.
 - Stop all automation: `"disableAllHooks": true` in `settings.json`.
