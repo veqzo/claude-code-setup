@@ -1,99 +1,192 @@
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginHookContext, PluginServerContext } from "@getpaseo/plugin/server";
+import { windowFromUsedPct } from "@getpaseo/plugin/server/usage";
+import { z } from "zod";
 import { guardSettings } from "./shared/settings.ts";
-import { readStatus, refreshStatus, sendTest } from "./shared/rpc.ts";
-import { Guard, hostEnv, policySettings, type Settings } from "./server/guard.ts";
+import {
+  readHandoffOptions,
+  readStatus,
+  refreshStatus,
+  sendTest,
+  type HandoffModelOption,
+  type HandoffProfileOption,
+} from "./shared/rpc.ts";
+import { Guard, policySettings, withTimeout, type Settings } from "./server/guard.ts";
+import { HANDOFF_META, HandoffManager } from "./server/handoff.ts";
 import { createNotifier, type Alert } from "./server/notify.ts";
-import { CLAUDE, GEMINI, activeAccount, decide, overCap } from "./server/policy.ts";
-import { isLimitMessage, markLimited } from "./server/usage.ts";
+import { READ_ONLY_META, readOnlyApproval, withReadOnlyFlag } from "./server/readonly.ts";
+import { CLAUDE, GEMINI, decide, mergeAgentConfig, overCap } from "./server/policy.ts";
+import {
+  ROLE_META,
+  matchProfile,
+  roleOfProfileId,
+  workerBlockReason,
+  type ProfileLike,
+  type ProfileMatchConfig,
+  type Role,
+  type WorkerAction,
+} from "./server/roles.ts";
+import {
+  collectSwitchHints,
+  detectThirdPartyIncrease,
+  isLimitMessage,
+  markLimited,
+} from "./server/usage.ts";
 
 const COOLDOWN_MS = 30 * 60_000;
 const META = {
-  account: "quota-guard.account",
+  model: "quota-guard.model",
   fallbackFrom: "quota-guard.fallbackFrom",
   reason: "quota-guard.reason",
 } as const;
-const NAMES: Record<string, string> = { [GEMINI]: "Gemini", [CLAUDE]: "Claude" };
+const NAMES: Record<string, string> = { [GEMINI]: "Antigravity", [CLAUDE]: "Claude" };
 
 /** Limit messages are the whole reply. Long text only quotes one, e.g. while editing this plugin. */
 const MAX_LIMIT_TEXT = 400;
 
+const MODEL_LIST_TIMEOUT_MS = 5_000;
+
+function resolveCreationRole(
+  config: ProfileMatchConfig,
+  metadata: Readonly<Record<string, unknown>> | undefined,
+  profiles: readonly ProfileLike[],
+  handoff: HandoffManager,
+): Role {
+  const matched = matchProfile(config, profiles);
+  if (matched) return roleOfProfileId(matched.id);
+
+  const fromAgentId = metadata?.[HANDOFF_META.fromAgentId];
+  const handoffProfile = metadata?.[HANDOFF_META.profile];
+  if (
+    typeof fromAgentId === "string" &&
+    handoff.isPendingFrom(fromAgentId) &&
+    typeof handoffProfile === "string" &&
+    (profiles.length === 0 || profiles.some((profile) => profile.id === handoffProfile))
+  ) {
+    return roleOfProfileId(handoffProfile);
+  }
+  return "unknown";
+}
+
+async function checkWorkerBlock(
+  agentId: string,
+  action: WorkerAction,
+  paseo: PluginHookContext["paseo"],
+): Promise<string | null> {
+  try {
+    const refreshed = await paseo.agents.ref(agentId).refresh();
+    if (!refreshed) return null;
+    return workerBlockReason(refreshed.agent.metadata?.[ROLE_META], action);
+  } catch (error) {
+    console.warn(
+      `[quota-guard] worker guard failed for ${agentId}:`,
+      error instanceof Error ? error.message : String(error),
+    );
+    return null;
+  }
+}
+
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(guardSettings);
   const guard = new Guard();
+  const handoff = new HandoffManager();
   const send = createNotifier(server);
   let current: Settings | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let disposed = false;
 
   const notify = (alert: Alert) => {
-    if (!current) return;
+    if (!current || disposed) return;
     void send(alert, current.ntfy);
   };
 
-  /** Sends one "cap reached" alert per account and provider inside the cooldown. */
+  const stopTimer = () => {
+    if (!timer) return;
+    clearInterval(timer);
+    timer = null;
+  };
+
+  const startTimer = (values: Settings) => {
+    if (disposed || guard.authBlocked) return;
+    stopTimer();
+    timer = setInterval(() => {
+      if (current && !guard.authBlocked && !disposed) void pollGemini(current);
+    }, values.pollSeconds * 1000);
+    timer.unref?.();
+  };
+
+  /** Sends one "cap reached" alert per provider inside the cooldown. */
   const announceCaps = (values: Settings) => {
     const now = new Date();
     const policy = policySettings(values);
     const { gemini, claude } = guard.snapshot(values, now);
-    for (const account of policy.accounts) {
-      const over = overCap(gemini[account.id], account.caps ?? policy.caps.gemini, now);
-      if (!over) continue;
-      const active = account.id === policy.activeAccount;
+    const geminiOver = overCap(gemini, policy.caps.gemini, now);
+    if (geminiOver) {
       notify({
-        title: `${account.label} is over its cap`,
-        body: active
-          ? `${over}. New Gemini agents fall back to Claude. Switch the account in Settings > Quota guard.`
-          : `${over}. This account is not active.`,
-        key: `cap:gemini:${account.id}`,
+        title: "Antigravity is over its cap",
+        body: `${geminiOver}. New Antigravity agents fall back to Claude.`,
+        key: "cap:gemini",
         cooldownMs: COOLDOWN_MS,
-        priority: active ? 4 : 3,
+        priority: 4,
         tags: ["warning"],
       });
     }
-    const over = overCap(claude, policy.caps.claude, now);
-    if (over)
+    const claudeOver = overCap(claude, policy.caps.claude, now);
+    if (claudeOver) {
       notify({
         title: "Claude is over its cap",
-        body: `${over}. New Claude agents fall back to Gemini.`,
+        body: `${claudeOver}. New Claude agents fall back to Antigravity.`,
         key: "cap:claude",
         cooldownMs: COOLDOWN_MS,
         priority: 4,
         tags: ["warning"],
       });
+    }
   };
 
-  const pollGemini = async (values: Settings) => {
-    await guard.pollGemini(values);
+  const pollGemini = async (values: Settings, options?: { manual?: boolean }) => {
+    const report = await guard.pollGemini(values, options);
+    if (report.authError) {
+      stopTimer();
+      return report;
+    }
+    if (report.gemini.error === null) {
+      for (const hint of collectSwitchHints(guard.gemini, values.switchHintPct, guard.sentSwitchHints)) {
+        notify({
+          title: "Google account near limit",
+          body: "Consider switching: run /logout and /login in agy.",
+          key: hint.key,
+          cooldownMs: 0,
+          priority: 3,
+          tags: ["warning"],
+        });
+      }
+      const increase = detectThirdPartyIncrease(guard.lastSuccessfulThirdParty, report.thirdParty);
+      if (increase) {
+        notify({
+          title: "Antigravity used Claude/GPT quota",
+          body: `Third-party quota increased (${increase}).`,
+          key: `third-party:${report.gemini.fetchedAt ?? Date.now()}`,
+          cooldownMs: 0,
+          priority: 4,
+          tags: ["rotating_light"],
+        });
+      }
+      guard.lastSuccessfulThirdParty = report.thirdParty;
+    }
     announceCaps(values);
+    return report;
   };
 
   const apply = (values: Settings) => {
+    if (disposed) return;
     const previous = current;
     current = values;
-    if (!previous || previous.pollSeconds !== values.pollSeconds) {
-      if (timer) clearInterval(timer);
-      timer = setInterval(() => {
-        if (current) void pollGemini(current);
-      }, values.pollSeconds * 1000);
-      timer.unref?.();
+    if (!guard.authBlocked && (!previous || previous.pollSeconds !== values.pollSeconds || !timer)) {
+      startTimer(values);
     }
-    if (previous && previous.activeAccount !== values.activeAccount) {
-      const account = activeAccount(policySettings(values));
-      notify({
-        title: `Gemini account: ${account.label}`,
-        body: "New Gemini agents use this account. Running agents keep their account.",
-        key: `switch:${account.id}`,
-        cooldownMs: 0,
-        priority: 3,
-        tags: ["arrows_counterclockwise"],
-      });
+    if (!guard.authBlocked && (!previous || previous.geminiUsageGroups !== values.geminiUsageGroups)) {
+      void pollGemini(values);
     }
-    const sameAccounts =
-      previous &&
-      previous.accounts.length === values.accounts.length &&
-      values.accounts.every((account, index) =>
-        account.id === previous.accounts[index].id && account.home === previous.accounts[index].home) &&
-      previous.geminiUsageGroups === values.geminiUsageGroups;
-    if (!sameAccounts) void pollGemini(values);
   };
 
   const unsubscribe = settings.subscribe((state) => {
@@ -101,7 +194,7 @@ export default function contribute(server: PluginServerContext) {
     else console.warn("[quota-guard] settings are invalid; the guard keeps its last valid settings");
   });
   void settings.read().then((state) => {
-    if (state.status === "ready" && !current) apply(state.values);
+    if (state.status === "ready" && !current && !disposed) apply(state.values);
   });
 
   const values = async (): Promise<Settings> => {
@@ -112,62 +205,170 @@ export default function contribute(server: PluginServerContext) {
     return state.values;
   };
 
+  server.registerUsageSource({
+    id: "quota-guard.antigravity",
+    label: "Antigravity",
+    providers: [GEMINI],
+    input: z.object({}),
+    async discover(scope) {
+      if (scope.kind === "session" && scope.provider !== GEMINI) return [];
+      return [{ key: "active", label: "Antigravity", provider: GEMINI, input: {} }];
+    },
+    async fetch() {
+      const settingsNow = await values();
+      if (!guard.authBlocked && guard.geminiStale(settingsNow, new Date())) {
+        await pollGemini(settingsNow);
+      }
+      const usage = guard.gemini;
+      if (!usage) {
+        return { status: "error", error: "No Antigravity usage data yet" };
+      }
+      if (usage.error && usage.fiveHourPct === null && usage.weeklyPct === null) {
+        return { status: "error", error: usage.error };
+      }
+      return {
+        status: "available",
+        ...(usage.fetchedAt ? { observedAt: usage.fetchedAt } : {}),
+        windows: [
+          windowFromUsedPct({
+            id: "five_hour",
+            label: "5-hour",
+            shortLabel: "5h",
+            summary: true,
+            utilizationPct: usage.fiveHourPct,
+            durationSeconds: 5 * 3600,
+            resetsAt: usage.fiveHourResetsAt ?? null,
+          }),
+          windowFromUsedPct({
+            id: "weekly",
+            label: "Weekly",
+            shortLabel: "wk",
+            summary: true,
+            utilizationPct: usage.weeklyPct,
+            durationSeconds: 7 * 86400,
+            resetsAt: usage.weeklyResetsAt ?? null,
+          }),
+        ],
+      };
+    },
+  });
+
   server.addHook("agent.create.before", async ({ request }, { paseo }) => {
     // Internal helpers (commit messages, titles) stay as configured.
-    if (request.config.internal) return request;
+    if (request.config.internal) return { ...request, metadata: withReadOnlyFlag(request.metadata, {}) };
+
+    const daemonConfig = await paseo.config.get().catch(() => null);
+    const profiles = daemonConfig?.config.agentProfiles ?? [];
+    const role = resolveCreationRole(request.config, request.metadata, profiles, handoff);
+    // Always overwrite any role the caller sent.
+    const baseMetadata: NonNullable<typeof request.metadata> = { ...request.metadata, [ROLE_META]: role };
+
     const provider = request.config.provider;
-    if (provider !== GEMINI && provider !== CLAUDE) return request;
+    if (provider !== GEMINI && provider !== CLAUDE) {
+      return { ...request, metadata: withReadOnlyFlag(baseMetadata, request.config) };
+    }
     const settingsNow = await values();
     const checkedAt = new Date();
     await Promise.all([
       guard.claudeStale(settingsNow, checkedAt) ? guard.pollClaude(paseo) : undefined,
-      guard.gemini[settingsNow.activeAccount] ? undefined : guard.pollGemini(settingsNow),
+      guard.gemini || guard.authBlocked ? undefined : pollGemini(settingsNow),
     ]);
     const now = new Date();
     const decision = decide({
       config: request.config,
+      role,
+      profiles,
       settings: policySettings(settingsNow),
       ...guard.snapshot(settingsNow, now),
-      host: hostEnv(),
+      geminiSignedOut: guard.authBlocked,
       now,
     });
-    const metadata = { ...request.metadata };
-    if (decision.account) metadata[META.account] = decision.account;
+    const finalConfig = mergeAgentConfig(request.config, decision.config);
+    // Reviewer profiles (plan mode, read-only system prompt) get the read-only flag on the final
+    // config, so a reviewer falling back to reviewer-claude keeps it. Caller flags are dropped.
+    const metadata: NonNullable<typeof request.metadata> = withReadOnlyFlag(baseMetadata, finalConfig);
+    if (decision.config.model) metadata[META.model] = decision.config.model;
     const event = decision.event;
     if (event?.kind === "fallback") {
       metadata[META.fallbackFrom] = event.from;
       metadata[META.reason] = event.reason;
     }
+    if (event?.kind === "model") {
+      notify({
+        title: "Antigravity model replaced",
+        body: event.from ? `Replaced ${event.from} with ${event.to}.` : `Set model to ${event.to}.`,
+        key: `model:${event.from ?? "none"}:${event.to}`,
+        cooldownMs: 0,
+        priority: 3,
+        tags: ["warning"],
+      });
+    }
     if (event?.kind === "blocked") {
-      const hint = event.spareAccount
-        ? ` ${event.spareAccount} is under its cap: switch to it in Settings > Quota guard.`
-        : "";
       notify({
         title: `${NAMES[event.provider]} agent reached its cap`,
-        body: `${event.reason}.${hint}`,
+        body: event.reason,
         key: `blocked:${event.provider}`,
         cooldownMs: COOLDOWN_MS,
         priority: 4,
         tags: ["no_entry"],
       });
-      throw new Error(`${event.reason}.${hint}`);
+      throw new Error(event.reason);
     }
-    const switched = decision.config.provider !== provider;
     return {
       ...request,
-      config: switched
-        ? {
-            ...request.config,
-            provider: decision.config.provider,
-            model: decision.config.model,
-            modeId: decision.config.modeId,
-            thinkingOptionId: undefined,
-            providerOptions: undefined,
-          }
-        : request.config,
+      config: finalConfig,
       env: { ...request.env, ...decision.env },
       metadata,
     };
+  });
+
+  server.addHook("agent.open.before", async ({ request }, { paseo }) => {
+    if (request.reason !== "create") return undefined;
+    const parentId = request.labels["paseo.parent-agent-id"];
+    if (!parentId) return undefined;
+    const reason = await checkWorkerBlock(parentId, "create_agent", paseo);
+    if (!reason) return undefined;
+    if (!current) await values().catch(() => null);
+    notify({
+      title: "Blocked worker agent creation",
+      body: reason,
+      key: `worker-guard:create-agent:${parentId}`,
+      cooldownMs: 0,
+      priority: 4,
+      tags: ["no_entry"],
+      agentId: parentId,
+    });
+    throw new Error(reason);
+  });
+
+  server.addHook("workspace.create.before", async ({ request }, { paseo }) => {
+    const callerId = request.callerAgentId;
+    if (!callerId) return request;
+    const reason = await checkWorkerBlock(callerId, "create_workspace", paseo);
+    if (!reason) return request;
+    if (!current) await values().catch(() => null);
+    notify({
+      title: "Blocked worker workspace creation",
+      body: reason,
+      key: `worker-guard:create-workspace:${callerId}`,
+      cooldownMs: 0,
+      priority: 4,
+      tags: ["no_entry"],
+      agentId: callerId,
+    });
+    throw new Error(reason);
+  });
+
+  // Read-only agents: answer read-only shell prompts at once. Anything else waits for a human.
+  server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => {
+    if (agent.metadata[READ_ONLY_META] !== true) return;
+    const response = readOnlyApproval(request);
+    if (!response) return;
+    try {
+      await paseo.agents.ref(agent.id).respondToPermission({ requestId: request.id, response });
+    } catch (error) {
+      console.warn("[quota-guard] auto-approval failed:", error instanceof Error ? error.message : String(error));
+    }
   });
 
   // The agent ID exists only after creation, so the fallback alert opens the agent from here.
@@ -211,35 +412,108 @@ export default function contribute(server: PluginServerContext) {
       guard.claude = markLimited(guard.claude, now);
       notify({
         title: "Claude usage limit reached",
-        body: `Claude is capped until about ${guard.claude.limitUntil}. New Claude agents fall back to Gemini.`,
+        body: `Claude is capped until about ${guard.claude.limitUntil}. New Claude agents fall back to Antigravity.`,
         key: "limit:claude",
         cooldownMs: COOLDOWN_MS,
         priority: 4,
         tags: ["rotating_light"],
         agentId: agent.id,
       });
-      return;
+    } else {
+      guard.gemini = markLimited(guard.gemini, now);
+      notify({
+        title: "Antigravity quota exhausted",
+        body: `Capped until about ${guard.gemini.limitUntil}. New Antigravity agents fall back to Claude.`,
+        key: "limit:gemini",
+        cooldownMs: COOLDOWN_MS,
+        priority: 4,
+        tags: ["rotating_light"],
+        agentId: agent.id,
+      });
     }
-    const policy = policySettings(current);
-    const stored = agent.metadata[META.account];
-    const account = policy.accounts.find((entry) => entry.id === stored) ?? activeAccount(policy);
-    guard.gemini = { ...guard.gemini, [account.id]: markLimited(guard.gemini[account.id], now) };
-    notify({
-      title: `${account.label}: Gemini quota exhausted`,
-      body: `Capped until about ${guard.gemini[account.id].limitUntil}. Switch the account in Settings > Quota guard.`,
-      key: `limit:gemini:${account.id}`,
-      cooldownMs: COOLDOWN_MS,
-      priority: 4,
-      tags: ["rotating_light"],
-      agentId: agent.id,
+
+    const settingsNow = current;
+    await handoff
+      .handleLimit({
+        agent,
+        settings: settingsNow,
+        paseo,
+        refreshTargetUsage: async (targetProvider) => {
+          const checkAt = new Date();
+          if (targetProvider === CLAUDE && guard.claudeStale(settingsNow, checkAt)) {
+            await guard.pollClaude(paseo);
+          } else if (targetProvider === GEMINI && !guard.authBlocked && guard.geminiStale(settingsNow, checkAt)) {
+            await pollGemini(settingsNow);
+          }
+          return {
+            ...guard.snapshot(settingsNow, new Date()),
+            geminiSignedOut: guard.authBlocked,
+          };
+        },
+        notify,
+      })
+      .catch((error) => {
+        console.warn("[quota-guard] handoff failed:", error instanceof Error ? error.message : String(error));
+      });
+  });
+
+  server.handle(readHandoffOptions, async (_input, { paseo }) => {
+    const settingsNow = await values();
+    const [daemonConfig, claudeModelsRes, geminiModelsRes] = await Promise.all([
+      paseo.config.get().catch(() => null),
+      withTimeout(paseo.providers.listModels(CLAUDE), MODEL_LIST_TIMEOUT_MS, "Claude models").catch(() => null),
+      withTimeout(paseo.providers.listModels(GEMINI), MODEL_LIST_TIMEOUT_MS, "Antigravity models").catch(() => null),
+    ]);
+
+    const rawProfiles = daemonConfig?.config.agentProfiles ?? [];
+    const toProfileOption = (profile: (typeof rawProfiles)[number]): HandoffProfileOption => ({
+      id: profile.id,
+      name: profile.name,
+      provider: profile.provider,
+      model: profile.model ?? null,
+      modeId: profile.modeId ?? null,
+      thinkingOptionId: profile.thinkingOptionId ?? null,
     });
+
+    const claudeModelList: HandoffModelOption[] = [];
+    const seenClaudeModels = new Set<string>();
+    for (const model of claudeModelsRes?.models ?? []) {
+      if (model.isSelectable === false || seenClaudeModels.has(model.id)) continue;
+      seenClaudeModels.add(model.id);
+      claudeModelList.push({ id: model.id, label: model.label || model.id });
+    }
+    if (!seenClaudeModels.has(settingsNow.fallback.claudeModel)) {
+      claudeModelList.push({ id: settingsNow.fallback.claudeModel, label: settingsNow.fallback.claudeModel });
+    }
+
+    const geminiLabelMap = new Map(
+      (geminiModelsRes?.models ?? []).map((entry) => [entry.id, entry.label || entry.id]),
+    );
+    const geminiModelList: HandoffModelOption[] = [...new Set(settingsNow.geminiModels)].map((id) => ({
+      id,
+      label: geminiLabelMap.get(id) ?? id,
+    }));
+
+    return {
+      profiles: {
+        claude: rawProfiles.filter((profile) => profile.provider === CLAUDE).map(toProfileOption),
+        gemini: rawProfiles.filter((profile) => profile.provider === GEMINI).map(toProfileOption),
+      },
+      models: {
+        claude: claudeModelList,
+        gemini: geminiModelList,
+      },
+    };
   });
 
   server.handle(readStatus, async () => guard.status(await values()));
 
   server.handle(refreshStatus, async (_input, { paseo }) => {
     const settingsNow = await values();
-    await Promise.all([pollGemini(settingsNow), guard.pollClaude(paseo)]);
+    const [report] = await Promise.all([pollGemini(settingsNow, { manual: true }), guard.pollClaude(paseo)]);
+    if (!guard.authBlocked && !report.gemini.error && !timer) {
+      startTimer(settingsNow);
+    }
     return guard.status(settingsNow);
   });
 
@@ -259,7 +533,8 @@ export default function contribute(server: PluginServerContext) {
   });
 
   return () => {
+    disposed = true;
     unsubscribe();
-    if (timer) clearInterval(timer);
+    stopTimer();
   };
 }

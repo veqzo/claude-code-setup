@@ -1,0 +1,43 @@
+diff --git a/SKILL.md b/SKILL.md
+index 3406496..85f0b86 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -73,13 +73,11 @@ Let them edit before writing.
+ 
+ ### 4. Write
+ 
+-**Pick the file to edit:**
++**Pick the file to edit:** always `AGENTS.md`. Claude and agy both read it.
+ 
+-- If `CLAUDE.md` exists, edit it.
+-- Else if `AGENTS.md` exists, edit it.
+-- If neither exists, ask the user which one to create; don't pick for them.
+-
+-Never create `AGENTS.md` when `CLAUDE.md` already exists (or vice versa); always edit the one that's already there.
++- If `AGENTS.md` does not exist, create it from `~/.claude/templates/project/<stack>/AGENTS.md` for the detected stack. If there is no template for the stack, create it with only the `## Agent skills` block and the stack check command.
++- If `CLAUDE.md` exists and contains more than `@AGENTS.md`, move its project content into `AGENTS.md` and show the user the result in step 3.
++- Then make `CLAUDE.md` contain only the line `@AGENTS.md`.
+ 
+ If an `## Agent skills` block already exists in the chosen file, update its contents in-place rather than appending a duplicate. Don't overwrite user edits to the surrounding sections.
+ 
+@@ -105,9 +103,9 @@ On GitLab, end the `### Issue tracker` summary with: "Write merge request (MR) d
+ 
+ Include the `### Triage labels` sub-block, and write `docs/agents/triage-labels.md`, only when `triage` is installed and Section B ran. When it isn't, both are omitted.
+ 
+-When Section B ran on GitHub or GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`).
++When Section B ran on GitHub, create the labels with `node ~/.claude/scripts/github/labels.js`. The script is idempotent. For label overrides, or on GitLab, create each configured label the tracker lacks (`gh label create` / `glab label create`).
+ 
+-Then write the docs files using the seed templates in this skill folder as a starting point:
++Then write the docs files. For each file, start from the copy in `~/.claude/templates/project/docs/agents/` if one exists there. Otherwise start from the seed template in this skill folder:
+ 
+ - [issue-tracker-github.md](./issue-tracker-github.md): GitHub issue tracker
+ - [issue-tracker-gitlab.md](./issue-tracker-gitlab.md): GitLab issue tracker
+@@ -117,6 +115,8 @@ Then write the docs files using the seed templates in this skill folder as a sta
+ 
+ For "other" issue trackers, write `docs/agents/issue-tracker.md` from scratch using the user's description.
+ 
++**Paseo worktrees:** if `paseo.json` is missing or has no `check` script, call the Skill tool with `worktree-setup`. If it exists, verify that its `check` script runs.
++
+ ### 5. Done
+ 
+ Tell the user the setup is complete. Mention they can edit `docs/agents/*.md` directly later; re-running this skill is only necessary if they want to switch issue trackers or restart from scratch.

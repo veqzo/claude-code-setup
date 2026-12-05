@@ -11,6 +11,9 @@ const manifest = require('./hooks.manifest.json')
 const SOURCE = path.resolve(__dirname, '../..')
 const MARKER = 'generated from ~/.claude, do not edit'
 const WINDOWS = process.platform === 'win32'
+// agy default model for a plain `agy` run. Paseo agents pick the model from
+// their profile, and quota-guard allows only Gemini models there.
+const AGY_MODEL = 'Gemini 4 Hydrogen (High)'
 const MATCHERS = {
   codex: { shell: 'Bash', edit: 'Edit|Write' },
   agy: { shell: 'run_command', edit: 'write_to_file|replace_file_content|multi_replace_file_content' },
@@ -41,13 +44,39 @@ function scalar(text) {
   return value
 }
 
-function rulesTable(claude) {
+function stripBlock(text, tag) {
+  return text.replace(new RegExp(`^<!-- ${tag} -->\\n[\\s\\S]*?^<!-- \\/${tag} -->(?:\\n|$)`, 'gm'), '')
+}
+
+function unwrapBlock(text, tag) {
+  return text.replace(new RegExp(`^<!-- ${tag} -->\\n([\\s\\S]*?)^<!-- \\/${tag} -->(?:\\n|$)`, 'gm'), '$1')
+}
+
+function claudeOnly(text) {
+  return stripBlock(text, 'claude-only').replace(/\n{3,}/g, '\n\n')
+}
+
+function forProvider(text, provider) {
+  const withoutClaude = stripBlock(text, 'claude-only')
+  const result = provider === 'agy'
+    ? unwrapBlock(withoutClaude, 'orchestrator')
+    : stripBlock(withoutClaude, 'orchestrator')
+  return result.replace(/\n{3,}/g, '\n\n')
+}
+
+function sourceRules() {
   const dir = path.join(SOURCE, 'rules')
-  const rows = list(dir).filter((name) => name.endsWith('.md')).map((name) => {
-    const { metadata } = frontmatter(read(path.join(dir, name)))
+  return list(dir).filter((name) => name.endsWith('.md')).map((name) => {
+    const { metadata, body } = frontmatter(read(path.join(dir, name)))
     const block = /^paths:[ \t]*\n((?:[ \t]+- [^\n]+(?:\n|$))+)/m.exec(metadata)
     const globs = block && [...block[1].matchAll(/^[ \t]+- (.+)$/gm)].map((match) => scalar(match[1]))
     if (/^paths:/m.test(metadata) && !globs) throw new Error(`Unsupported paths list in rules/${name}`)
+    return { name, globs, body }
+  })
+}
+
+function rulesTable(claude) {
+  const rows = sourceRules().map(({ name, globs }) => {
     const scope = globs ? globs.map((glob) => `\`${glob.replaceAll('|', '\\|')}\``).join(', ') : 'Every task'
     return `| ${scope} | \`${path.join(claude, 'rules', name).split(path.sep).join('/')}\` |`
   })
@@ -63,17 +92,66 @@ function rulesTable(claude) {
 }
 
 function globalRules(provider, claude) {
-  const shared = read(path.join(SOURCE, 'CLAUDE.md'))
-    .replace(/^<!-- claude-only -->\n[\s\S]*?^<!-- \/claude-only -->\n*/gm, '')
+  const shared = forProvider(read(path.join(SOURCE, 'CLAUDE.md')), provider)
     .replace(/^- Stack detail lives in path-scoped rules.*\n/m, '')
     .trim()
   const extraFile = path.join(__dirname, `${provider}-extra.md`)
   const extra = fs.existsSync(extraFile) ? read(extraFile).trim() : ''
-  const result = [`<!-- ${MARKER} -->`, shared, rulesTable(claude), extra].filter(Boolean).join('\n\n') + '\n'
-  if (provider === 'agy' && Buffer.byteLength(result) > 24_000) {
-    throw new Error('Antigravity AGENTS.md exceeds 24 KB')
+  // agy lists its topic rules natively (see agyRules), so its file puts the
+  // implementer contract first and has no rules table.
+  const parts = provider === 'agy' ? [extra, shared] : [shared, rulesTable(claude), extra]
+  return [`<!-- ${MARKER} -->`, ...parts].filter(Boolean).join('\n\n') + '\n'
+}
+
+// agy has no Claude tools such as WebFetch, Scrapling or the web-fetch agent.
+const AGY_SKIPPED_RULES = new Set(['web-research.md'])
+const AGY_SKILL_EXCLUDE = /^(\.|_|paseo|THIRD_PARTY|synced$|upstream\.json$)/i
+// Keep push/release skills Claude-only; agy still needs planning/workflow skills when acting as main.
+const AGY_SKIPPED_SKILLS = new Set(['ship', 'release'])
+const AGY_RULE_LIMIT = 24_000
+const AGY_RULE_WARNING = 22_000
+const AGY_ALWAYS_ON_TOKEN_WARNING = 16_000
+
+// agy 1.5.20 ignores `trigger: glob` in the CLI. `model_decision` rules are
+// listed with their description, and the model reads them before matching work.
+function agyRule({ name, globs, body }) {
+  const text = forProvider(body, 'agy').trim()
+  if (!text) return null
+  let header = 'trigger: always_on'
+  if (globs) {
+    const title = /^# (.+)$/m.exec(text)?.[1].trim() ?? path.basename(name, '.md')
+    const description = `${title}. Read this rule before you read or edit files that match ${globs.join(', ')}`
+    // agy shows the description verbatim, so it must be a plain YAML scalar.
+    if (/[\n"']|: | #/.test(description)) throw new Error(`Unsupported description for rules/${name}`)
+    header = `trigger: model_decision\ndescription: ${description}`
   }
-  return result
+  return `---\n${header}\n---\n<!-- ${MARKER} -->\n\n${text}\n`
+}
+
+function agyRules() {
+  const rules = new Map()
+  for (const rule of sourceRules()) {
+    if (AGY_SKIPPED_RULES.has(rule.name)) continue
+    const content = agyRule(rule)
+    if (content) rules.set(rule.name, content)
+  }
+  return rules
+}
+
+// agy cuts every rule file after 24,000 bytes and gives always-on rules a
+// shared budget of 20,000 tokens. Bytes / 3 is a cautious token estimate.
+function checkAgySizes(files, warn) {
+  let alwaysOn = 0
+  for (const [label, content] of files) {
+    const bytes = Buffer.byteLength(content)
+    if (bytes > AGY_RULE_LIMIT) throw new Error(`Antigravity ${label} has ${bytes} bytes, over 24 KB`)
+    if (bytes > AGY_RULE_WARNING) warn(`Antigravity ${label} has ${bytes} bytes, close to the 24 KB limit`)
+    if (!content.startsWith('---\ntrigger: model_decision\n')) alwaysOn += bytes
+  }
+  const tokens = Math.ceil(alwaysOn / 3)
+  if (tokens > AGY_ALWAYS_ON_TOKEN_WARNING) {
+    warn(`Antigravity always-on rules use about ${tokens} tokens of the 20,000-token budget`)
+  }
 }
 
 function command(provider, claude, script) {
@@ -162,7 +240,8 @@ function samePath(a, b) {
 function managed(text) {
   return text.startsWith(`<!-- ${MARKER} -->\n`) || text.startsWith(`# ${MARKER}\n`) ||
     text.startsWith(`{\n  "description": "${MARKER}",\n`) ||
-    text.startsWith(`{\n  "$comment": "${MARKER}",\n`) || text.startsWith(`{\n  "${MARKER}": {\n`)
+    text.startsWith(`{\n  "$comment": "${MARKER}",\n`) || text.startsWith(`{\n  "${MARKER}": {\n`) ||
+    (text.startsWith('---\n') && text.includes(`\n---\n<!-- ${MARKER} -->\n`))
 }
 
 function checkParents(home, target) {
@@ -201,7 +280,7 @@ function userOnly(skillDir) {
   return Boolean(front && /^disable-model-invocation:\s*true\s*$/m.test(front[1]))
 }
 
-function planSync(home, only) {
+function planSync(home, only, warn = () => {}) {
   const claude = path.join(home, '.claude')
   const sourceSkills = path.join(SOURCE, 'skills')
   const claudeSkills = path.join(claude, 'skills')
@@ -262,16 +341,41 @@ function planSync(home, only) {
 
   if (only !== 'codex') {
     const agy = path.join(home, '.gemini', 'config')
-    checkParents(home, path.join(agy, 'hooks.json'))
+    const agyRulesDir = path.join(agy, 'rules')
+    checkParents(home, path.join(agyRulesDir, 'entry'))
     checkLegacyHooks(path.join(agy, 'hooks.json'), 'agy')
-    file(path.join(agy, 'AGENTS.md'), globalRules('agy', claude))
+    const agents = globalRules('agy', claude)
+    const rules = agyRules()
+    checkAgySizes([['AGENTS.md', agents], ...[...rules].map(([name, content]) => [`rules/${name}`, content])], warn)
+    file(path.join(agy, 'AGENTS.md'), agents)
+    for (const [name, content] of rules) file(path.join(agyRulesDir, name), content)
+    for (const name of list(agyRulesDir).filter((name) => name.endsWith('.md') && !rules.has(name))) {
+      const target = path.join(agyRulesDir, name)
+      if (stat(target)?.isFile() && managed(read(target))) retire(target)
+    }
     file(path.join(agy, 'hooks.json'), hooks('agy', claude))
+    // agy owns this file (sign-in folders, trusted workspaces), so only the
+    // model key is set. A wrong default made agy use the Claude and GPT pool.
+    const agySettings = path.join(home, '.gemini', 'antigravity-cli', 'settings.json')
+    checkParents(home, agySettings)
+    let settings = {}
+    if (stat(agySettings)?.isFile()) {
+      try {
+        settings = JSON.parse(read(agySettings))
+      } catch {
+        settings = undefined
+      }
+      if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+        throw new Error(`Fix the JSON in ${agySettings}, then run the sync again`)
+      }
+    }
+    if (settings.model !== AGY_MODEL) file(agySettings, json({ ...settings, model: AGY_MODEL }))
     file(path.join(agy, 'skills.json'), json({
       $comment: MARKER,
       entries: [{
         path: claudeSkills.split(path.sep).join('/'),
         exclude: skillNames.filter((name) =>
-          /^(\.|paseo|THIRD_PARTY|synced$)/i.test(name) || userOnly(path.join(sourceSkills, name))),
+          AGY_SKILL_EXCLUDE.test(name) || AGY_SKIPPED_SKILLS.has(name)),
       }],
     }))
   }
@@ -318,7 +422,7 @@ function main(args = process.argv.slice(2)) {
   }
   if (values.home === '') throw new Error('--home needs a directory')
   const home = path.resolve(values.home ?? os.homedir())
-  const changes = planSync(home, values.only)
+  const changes = planSync(home, values.only, (message) => console.warn(`Warning: ${message}`))
   if (changes.some(({ backup }) => backup)) checkParents(home, path.join(home, '.claude-sync-backup', 'entry'))
   const date = new Date().toISOString().replaceAll(':', '-')
   const backupRoot = path.join(home, '.claude-sync-backup', `${date}-${randomUUID()}`)
@@ -331,6 +435,8 @@ function main(args = process.argv.slice(2)) {
   if (!changes.length) console.log('Agent configuration is up to date.')
   if (!values['dry-run'] && stat(backupRoot)) console.log(`Backup: ${backupRoot}`)
 }
+
+module.exports = { AGY_SKILL_EXCLUDE, agyRule, checkAgySizes, claudeOnly, forProvider }
 
 if (require.main === module) {
   try {

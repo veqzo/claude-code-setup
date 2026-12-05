@@ -1,10 +1,10 @@
 # Paseo VPS container (host #2)
 
-The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripgrep and build-essential. Dokploy deploys it as a compose service. Clients reach it only through the end-to-end encrypted Paseo relay.
+The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripgrep, RTK OSS and build-essential. Dokploy deploys it as a compose service. Clients reach it only through the end-to-end encrypted Paseo relay.
 
 | File | Content |
 | --- | --- |
-| `Dockerfile` | Child image of Paseo 0.17.5 with base image digests and agent CLI versions pinned |
+| `Dockerfile` | Child image of Paseo 0.18.2 with base image digests and agent CLI versions pinned |
 | `compose.yaml` | Service `paseo`: no ports, loopback listener, dropped capabilities, named volumes |
 | `.env.example` | Variables for the Dokploy environment tab (source: OpenBao) |
 | `bootstrap.sh` | `paseo-vps-bootstrap` in the image: gh for git, `~/.claude` checkout, config preview |
@@ -39,17 +39,9 @@ The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripg
 6. Sign in (each command prints a URL; open it on any device and paste the code back):
    ```
    docker exec -it --user paseo paseo claude
-   docker exec -it --user paseo -e SSH_CONNECTION=paseo -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
+   docker exec -it --user paseo -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
    ```
-   Use `/login` in Claude Code. In agy, sign in with Google account A and quit without sending a prompt. `SSH_CONNECTION` selects the remote sign-in flow. `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` stores the sign-in as the file `antigravity-oauth-token` in `<HOME>/.gemini/antigravity-cli`. Paseo uses the same variables.
-
-   Then sign in Google account B. agy ignores `ANTIGRAVITY_APP_DATA_DIR`, so account B has its own HOME: `/home/paseo/.agy-homes/b`. `apply.sh` creates it. To create it now, run the first command. The sign-in page uses the Google account that is active in your browser. Open the URL in a private browser window and sign in there with account B:
-   ```
-   docker exec --user paseo paseo node /home/paseo/.claude/scripts/setup/agy-homes.js
-   docker exec -it --user paseo -e HOME=/home/paseo/.agy-homes/b -e SSH_CONNECTION=paseo \
-     -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
-   ```
-   Check: start agy once with each HOME. The banner shows the email of the account. A and B must show different emails. If B shows account A, remove `/home/paseo/.agy-homes/b/.gemini/antigravity-cli/antigravity-oauth-token` and sign in again.
+   Use `/login` in Claude Code and in agy. The host uses one Google account (see [Antigravity account and model](../../paseo/README.md#antigravity-account-and-model)). `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` stores the sign-in as the file `antigravity-oauth-token` in `~/.gemini/antigravity-cli`. Paseo uses the same variable. If agy does not show a sign-in URL in the container, add `-e SSH_CONNECTION=paseo` to this one command.
 7. Pair the devices: `docker exec -it --user paseo paseo paseo daemon pair`.
 8. Turn on Paseo plugins yourself in a client (Settings), then enable quota-guard. The config build never does it.
 

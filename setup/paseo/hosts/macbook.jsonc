@@ -1,0 +1,3 @@
+// Paseo Desktop on macOS uses the desktop defaults from config.base.jsonc.
+// The Google account, agent profiles and quota-guard are configured as on the PC.
+{}

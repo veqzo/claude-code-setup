@@ -1,18 +1,41 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { test } from "node:test";
-import { decide, overCap, type PolicyInput, type PolicySettings, type Usage } from "./policy.ts";
+import { fileURLToPath } from "node:url";
+import { DEFAULT_CLAUDE_BY_ROLE, DEFAULT_GEMINI_MODELS } from "../shared/settings.ts";
+import {
+  allowedGeminiModel,
+  decide,
+  mergeAgentConfig,
+  overCap,
+  type AgentConfig,
+  type PolicyInput,
+  type PolicySettings,
+  type Usage,
+} from "./policy.ts";
+import { READ_ONLY_META, withReadOnlyFlag } from "./readonly.ts";
+import type { ProfileLike } from "./roles.ts";
 import { isLimitMessage, markLimited, parseAgyUsage, parseClaudeUsage, withAge } from "./usage.ts";
 
+const require = createRequire(import.meta.url);
+const { parseJsonc } = require("../../../../scripts/paseo/build-config.js") as {
+  parseJsonc(text: string, label?: string): {
+    daemon?: { agentProfiles?: Array<{ provider?: string; model?: string; name?: string }> };
+  };
+};
+
 const now = new Date("2026-11-26T12:00:00Z");
-const host = { realHome: "/home/u", windows: false, gitConfig: "/home/u/.gitconfig" };
 const settings: PolicySettings = {
-  activeAccount: "a",
-  accounts: [
-    { id: "a", label: "Google A", home: "/home/u" },
-    { id: "b", label: "Google B", home: "/home/u/.agy-homes/b" },
-  ],
   caps: { gemini: { fiveHourPct: 90, weeklyPct: 90 }, claude: { fiveHourPct: 85, weeklyPct: 80 } },
-  fallback: { enabled: true, claudeModel: "claude-sonnet-5-5", geminiModel: "gemini-4-hydrogen" },
+  fallback: {
+    enabled: true,
+    claudeModel: "claude-sonnet-5-5",
+    geminiModel: "gemini-4-hydrogen",
+    claudeByRole: { ...DEFAULT_CLAUDE_BY_ROLE },
+  },
+  geminiModels: ["gemini-4-hydrogen", "gemini-4-neon", "gemini-pro-orchestrator-neon"],
 };
 
 function usage(fiveHourPct: number | null, weeklyPct: number | null, extra: Partial<Usage> = {}): Usage {
@@ -22,58 +45,139 @@ function usage(fiveHourPct: number | null, weeklyPct: number | null, extra: Part
 function input(overrides: Partial<PolicyInput>): PolicyInput {
   return {
     config: { provider: "antigravity", model: "gemini-4-hydrogen", modeId: "auto", thinkingOptionId: "high" },
+    role: "unknown",
+    profiles: [],
     settings,
-    gemini: { a: usage(10, 20), b: usage(5, 5) },
+    gemini: usage(10, 20),
     claude: usage(10, 10),
-    host,
+    geminiSignedOut: false,
     now,
     ...overrides,
   };
 }
 
-test("injects the active account into antigravity agents", () => {
-  const accountA = decide(input({}));
-  assert.equal(accountA.event, null);
-  assert.equal(accountA.account, "a");
-  assert.deepEqual(accountA.env, {
-    AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
-    SSH_CONNECTION: "paseo",
-  });
-
-  const accountB = decide(input({ settings: { ...settings, activeAccount: "b" } }));
-  assert.equal(accountB.event, null);
-  assert.equal(accountB.account, "b");
-  assert.deepEqual(accountB.env, {
-    AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
-    SSH_CONNECTION: "paseo",
-    HOME: "/home/u/.agy-homes/b",
-    USERPROFILE: "/home/u/.agy-homes/b",
-    GIT_CONFIG_GLOBAL: "/home/u/.gitconfig",
-    GH_CONFIG_DIR: "/home/u/.config/gh",
-  });
-  assert.equal(accountB.config.provider, "antigravity");
+test("every antigravity profile model in config.base.jsonc is in DEFAULT_GEMINI_MODELS", () => {
+  const basePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../config.base.jsonc");
+  const base = parseJsonc(fs.readFileSync(basePath, "utf8"), "config.base.jsonc");
+  const profiles = base.daemon?.agentProfiles ?? [];
+  const allowed = new Set<string>(DEFAULT_GEMINI_MODELS);
+  for (const profile of profiles) {
+    if (profile.provider === "antigravity") {
+      assert.ok(profile.model && allowed.has(profile.model), `${profile.name}: ${profile.model}`);
+    }
+  }
 });
 
-test("adjusts secondary account env for Windows and missing gitconfig", () => {
-  const win = decide(input({
-    settings: { ...settings, activeAccount: "b" },
-    host: { realHome: "C:\\Users\\u", windows: true, gitConfig: "C:\\Users\\u\\.gitconfig" },
-  }));
-  assert.equal(win.env.HOME, "/home/u/.agy-homes/b");
-  assert.equal(win.env.USERPROFILE, "/home/u/.agy-homes/b");
-  assert.equal(win.env.GIT_CONFIG_GLOBAL, "C:\\Users\\u\\.gitconfig");
-  assert.equal(win.env.GH_CONFIG_DIR, undefined);
+test("injects AGY_CLI_FORCE_FILE_TOKEN_STORAGE only and keeps allowed Gemini models", () => {
+  const hydrogen = decide(input({}));
+  assert.equal(hydrogen.event, null);
+  assert.equal(hydrogen.config.model, "gemini-4-hydrogen");
+  assert.deepEqual(hydrogen.env, { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1" });
 
-  const noGit = decide(input({
-    settings: { ...settings, activeAccount: "b" },
-    host: { ...host, gitConfig: null },
-  }));
-  assert.equal(noGit.env.GIT_CONFIG_GLOBAL, undefined);
-  assert.equal(noGit.env.GH_CONFIG_DIR, "/home/u/.config/gh");
+  const neon = decide(input({ config: { provider: "antigravity", model: "gemini-4-neon", modeId: "auto" } }));
+  assert.equal(neon.event, null);
+  assert.equal(neon.config.model, "gemini-4-neon");
+  assert.deepEqual(neon.env, { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1" });
 });
 
-test("falls back to Claude when the active Google account is over its cap", () => {
-  const decision = decide(input({ gemini: { a: usage(95, 20) } }));
+test("replaces non-Gemini or missing model on antigravity agents and uses allowedGeminiModel", () => {
+  const claudeModel = decide(input({ config: { provider: "antigravity", model: "claude-sonnet-5-5", modeId: "auto" } }));
+  assert.equal(claudeModel.config.provider, "antigravity");
+  assert.equal(claudeModel.config.model, "gemini-4-hydrogen");
+  assert.deepEqual(claudeModel.env, { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1" });
+  assert.deepEqual(claudeModel.event, {
+    kind: "model",
+    from: "claude-sonnet-5-5",
+    to: "gemini-4-hydrogen",
+  });
+
+  const missingModel = decide(input({ config: { provider: "antigravity", modeId: "auto" } }));
+  assert.equal(missingModel.config.model, "gemini-4-hydrogen");
+  assert.deepEqual(missingModel.event, {
+    kind: "model",
+    from: undefined,
+    to: "gemini-4-hydrogen",
+  });
+
+  const customSettings: PolicySettings = {
+    ...settings,
+    fallback: { ...settings.fallback, geminiModel: "disallowed-model" },
+    geminiModels: ["gemini-4-neon", "gemini-4-hydrogen"],
+  };
+  assert.equal(allowedGeminiModel(customSettings), "gemini-4-neon");
+  const replaced = decide(input({ settings: customSettings, config: { provider: "antigravity", model: "bad" } }));
+  assert.equal(replaced.config.model, "gemini-4-neon");
+  const fromClaude = decide(input({ settings: customSettings, config: { provider: "claude" }, claude: usage(95, 0) }));
+  assert.equal(fromClaude.config.model, "gemini-4-neon");
+});
+
+test("mergeAgentConfig handles provider switch, model-only change, and no-op", () => {
+  const original: AgentConfig & { cwd: string } = {
+    provider: "antigravity",
+    model: "claude-sonnet-5-5",
+    modeId: "auto",
+    thinkingOptionId: "high",
+    providerOptions: { custom: true },
+    cwd: "/repo",
+  };
+
+  const modelOnly = mergeAgentConfig(original, { ...original, model: "gemini-4-hydrogen" });
+  assert.equal(modelOnly.model, "gemini-4-hydrogen");
+  assert.equal(modelOnly.thinkingOptionId, "high");
+  assert.equal(modelOnly.providerOptions, undefined);
+  assert.equal(modelOnly.cwd, "/repo");
+
+  const switched = mergeAgentConfig(original, {
+    provider: "claude",
+    model: "claude-sonnet-5-5",
+    modeId: "acceptEdits",
+  });
+  assert.equal(switched.provider, "claude");
+  assert.equal(switched.modeId, "acceptEdits");
+  assert.equal(switched.thinkingOptionId, undefined);
+  assert.equal(switched.providerOptions, undefined);
+
+  const switchedProfile = mergeAgentConfig(original, {
+    provider: "claude",
+    model: "claude-sonnet-5-5",
+    modeId: "plan",
+    thinkingOptionId: "medium",
+    systemPrompt: "Read-only review.",
+  });
+  assert.equal(switchedProfile.thinkingOptionId, "medium");
+  assert.equal(switchedProfile.systemPrompt, "Read-only review.");
+  assert.equal(switchedProfile.providerOptions, undefined);
+
+  assert.equal(mergeAgentConfig(original, original), original);
+});
+
+test("blocks Claude -> agy fallback and falls back or blocks agy when geminiSignedOut is true", () => {
+  const claudeBlocked = decide(
+    input({
+      config: { provider: "claude", model: "claude-sonnet-5-5" },
+      claude: usage(95, 10),
+      geminiSignedOut: true,
+    }),
+  );
+  assert.equal(claudeBlocked.event?.kind, "blocked");
+  assert.match(claudeBlocked.event?.kind === "blocked" ? claudeBlocked.event.reason : "", /Antigravity: sign in required/);
+
+  const agyToClaude = decide(input({ geminiSignedOut: true }));
+  assert.deepEqual(agyToClaude.event, {
+    kind: "fallback",
+    from: "antigravity",
+    to: "claude",
+    reason: "Antigravity: sign in required",
+  });
+  assert.equal(agyToClaude.config.provider, "claude");
+
+  const agyBlocked = decide(input({ geminiSignedOut: true, claude: usage(95, 10) }));
+  assert.equal(agyBlocked.event?.kind, "blocked");
+  assert.match(agyBlocked.event?.kind === "blocked" ? agyBlocked.event.reason : "", /Antigravity: sign in required/);
+});
+
+test("falls back to Claude when Gemini is over its cap", () => {
+  const decision = decide(input({ gemini: usage(95, 20) }));
   assert.deepEqual(decision.config, {
     provider: "claude",
     model: "claude-sonnet-5-5",
@@ -86,95 +190,203 @@ test("falls back to Claude when the active Google account is over its cap", () =
     kind: "fallback",
     from: "antigravity",
     to: "claude",
-    reason: "Google A: 5h window at 95% (cap 90%)",
+    reason: "Antigravity: 5h window at 95% (cap 90%)",
   });
 });
 
+test("maps Gemini -> Claude fallback by role and applies matching Claude profile fields safely", () => {
+  const profiles: ProfileLike[] = [
+    {
+      id: "reviewer-claude",
+      provider: "claude",
+      model: "claude-sonnet-5-5",
+      modeId: "plan",
+      thinkingOptionId: "medium",
+      systemPrompt: "Read-only review. Check carefully.",
+    },
+    {
+      id: "unrestricted-claude",
+      provider: "claude",
+      model: "claude-opus-5-5",
+      modeId: "bypassPermissions",
+      thinkingOptionId: "high",
+      systemPrompt: "Full access helper.",
+    },
+  ];
+
+  const implementer = decide(
+    input({
+      role: "implementer",
+      profiles,
+      config: { provider: "antigravity", model: "gemini-4-hydrogen", modeId: "auto", thinkingOptionId: "high" },
+      gemini: usage(95, 0),
+    }),
+  );
+  assert.equal(implementer.config.provider, "claude");
+  assert.equal(implementer.config.model, "claude-sonnet-5-5");
+  assert.equal(implementer.config.modeId, "auto");
+  assert.equal(implementer.config.thinkingOptionId, undefined);
+
+  const explorer = decide(
+    input({
+      role: "explorer",
+      profiles,
+      config: { provider: "antigravity", model: "gemini-4-hydrogen", modeId: "plan", thinkingOptionId: "low" },
+      gemini: usage(95, 0),
+    }),
+  );
+  assert.equal(explorer.config.provider, "claude");
+  assert.equal(explorer.config.model, "claude-haiku-5-5");
+  assert.equal(explorer.config.modeId, "plan");
+
+  const orchestrator = decide(
+    input({
+      role: "orchestrator",
+      profiles,
+      config: { provider: "antigravity", model: "gemini-pro-orchestrator-neon", modeId: "default" },
+      gemini: usage(95, 0),
+    }),
+  );
+  assert.equal(orchestrator.config.provider, "claude");
+  assert.equal(orchestrator.config.model, "claude-opus-5-5");
+  assert.equal(orchestrator.config.modeId, "default");
+
+  const reviewerOriginal: AgentConfig = {
+    provider: "antigravity",
+    model: "gemini-4-neon",
+    modeId: "plan",
+    thinkingOptionId: "high",
+    providerOptions: { keep: false },
+  };
+  const reviewer = decide(
+    input({
+      role: "reviewer",
+      profiles,
+      config: reviewerOriginal,
+      gemini: usage(95, 0),
+    }),
+  );
+  assert.equal(reviewer.config.provider, "claude");
+  assert.equal(reviewer.config.model, "claude-sonnet-5-5");
+  assert.equal(reviewer.config.modeId, "plan");
+  assert.equal(reviewer.config.thinkingOptionId, "medium");
+  assert.equal(reviewer.config.systemPrompt, "Read-only review. Check carefully.");
+  const mergedReviewer = mergeAgentConfig(reviewerOriginal, reviewer.config);
+  assert.equal(mergedReviewer.thinkingOptionId, "medium");
+  assert.equal(mergedReviewer.systemPrompt, "Read-only review. Check carefully.");
+  assert.equal(mergedReviewer.providerOptions, undefined);
+  assert.equal(withReadOnlyFlag({}, mergedReviewer)[READ_ONLY_META], true);
+
+  // Unknown role uses fallback.claudeModel even when claudeByRole has entries.
+  const customFallback: PolicySettings = {
+    ...settings,
+    fallback: { ...settings.fallback, claudeModel: "claude-custom-unknown" },
+  };
+  const unknown = decide(input({ role: "unknown", profiles, settings: customFallback, gemini: usage(95, 0) }));
+  assert.equal(unknown.config.model, "claude-custom-unknown");
+
+  // Role entry naming a missing profile is treated as a model id with mode mapping.
+  const missingProfileSettings: PolicySettings = {
+    ...settings,
+    fallback: {
+      ...settings.fallback,
+      claudeByRole: { ...settings.fallback.claudeByRole, reviewer: "nonexistent-claude-profile" },
+    },
+  };
+  const missingProfile = decide(
+    input({
+      role: "reviewer",
+      profiles,
+      settings: missingProfileSettings,
+      config: { provider: "antigravity", model: "gemini-4-neon", modeId: "plan", thinkingOptionId: "high" },
+      gemini: usage(95, 0),
+    }),
+  );
+  assert.equal(missingProfile.config.model, "nonexistent-claude-profile");
+  assert.equal(missingProfile.config.modeId, "plan");
+  assert.equal(missingProfile.config.thinkingOptionId, undefined);
+
+  // Profile with bypassPermissions clamps to acceptEdits, while source plan stays plan.
+  const bypassSettings: PolicySettings = {
+    ...settings,
+    fallback: {
+      ...settings.fallback,
+      claudeByRole: { ...settings.fallback.claudeByRole, implementer: "unrestricted-claude" },
+    },
+  };
+  const clamped = decide(
+    input({
+      role: "implementer",
+      profiles,
+      settings: bypassSettings,
+      config: { provider: "antigravity", modeId: "auto" },
+      gemini: usage(95, 0),
+    }),
+  );
+  assert.equal(clamped.config.model, "claude-opus-5-5");
+  assert.equal(clamped.config.modeId, "acceptEdits");
+  assert.equal(clamped.config.thinkingOptionId, "high");
+
+  const planKept = decide(
+    input({
+      role: "implementer",
+      profiles,
+      settings: bypassSettings,
+      config: { provider: "antigravity", modeId: "plan" },
+      gemini: usage(95, 0),
+    }),
+  );
+  assert.equal(planKept.config.modeId, "plan");
+});
+
 test("never raises autonomy on a fallback", () => {
-  const toClaude = decide(input({ config: { provider: "antigravity", modeId: "full-access" }, gemini: { a: usage(95, 0) } }));
+  const toClaude = decide(input({ config: { provider: "antigravity", modeId: "full-access" }, gemini: usage(95, 0) }));
   assert.equal(toClaude.config.modeId, "acceptEdits");
   const toGemini = decide(input({ config: { provider: "claude", modeId: "bypassPermissions" }, claude: usage(90, 0) }));
   assert.equal(toGemini.config.modeId, "accept-edits");
   assert.equal(toGemini.config.provider, "antigravity");
-  assert.deepEqual(toGemini.env, {
-    AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
-    SSH_CONNECTION: "paseo",
-  });
+  assert.equal(toGemini.config.model, "gemini-4-hydrogen");
+  assert.deepEqual(toGemini.env, { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1" });
 });
 
 test("falls back to Gemini when Claude hit a limit message", () => {
   const claude = markLimited(usage(50, 50), now);
   const decision = decide(input({ config: { provider: "claude", modeId: "plan" }, claude }));
   assert.equal(decision.config.provider, "antigravity");
+  assert.equal(decision.config.model, "gemini-4-hydrogen");
   assert.equal(decision.config.modeId, "plan");
   assert.equal(decision.event?.kind, "fallback");
   assert.match(decision.event?.reason ?? "", /limit message/);
 });
 
-test("blocks and names a spare account when both providers are over", () => {
-  const decision = decide(input({ gemini: { a: usage(10, 95), b: usage(5, 5) }, claude: usage(90, 10) }));
+test("blocks without spareAccount when both providers are over", () => {
+  const decision = decide(input({ gemini: usage(10, 95), claude: usage(90, 10) }));
   assert.equal(decision.config.provider, "antigravity");
-  assert.equal(decision.account, "a");
   assert.deepEqual(decision.event, {
     kind: "blocked",
     provider: "antigravity",
-    reason: "Google A: weekly window at 95% (cap 90%); Claude: 5h window at 90% (cap 85%)",
-    spareAccount: "Google B",
+    reason: "Antigravity: weekly window at 95% (cap 90%); Claude: 5h window at 90% (cap 85%)",
   });
-});
 
-test("uses the active account's cap and requires measured usage for a spare", () => {
-  const account = { ...settings.accounts[0], caps: { fiveHourPct: 35, weeklyPct: 50 } };
-  const decision = decide(input({
-    settings: { ...settings, accounts: [account, settings.accounts[1]] },
-    gemini: { a: usage(36, null), b: usage(null, null) },
-    claude: usage(90, null),
-  }));
-  assert.equal(decision.event?.kind, "blocked");
-  assert.equal(decision.event?.spareAccount, null);
-  assert.match(decision.event?.reason ?? "", /cap 35%/);
+  const claudeDecision = decide(
+    input({ config: { provider: "claude", model: "claude-sonnet-5-5" }, gemini: usage(10, 95), claude: usage(90, 10) }),
+  );
+  assert.deepEqual(claudeDecision.event, {
+    kind: "blocked",
+    provider: "claude",
+    reason: "Claude: 5h window at 90% (cap 85%); Antigravity: weekly window at 95% (cap 90%)",
+  });
 });
 
 test("respects a disabled fallback and unknown usage", () => {
   const off = { ...settings, fallback: { ...settings.fallback, enabled: false } };
-  const decision = decide(input({ settings: off, gemini: { a: usage(99, 99) } }));
+  const decision = decide(input({ settings: off, gemini: usage(99, 99) }));
   assert.equal(decision.config.provider, "antigravity");
   assert.match(decision.event?.kind === "blocked" ? decision.event.reason : "", /fallback is off/);
   assert.equal(overCap(usage(null, null), settings.caps.gemini, now), null);
-  assert.equal(decide(input({ gemini: {} })).event, null);
+  assert.equal(decide(input({ gemini: undefined })).event, null);
   assert.deepEqual(decide(input({ config: { provider: "codex" } })).env, {});
   assert.deepEqual(decide(input({ config: { provider: "claude" } })).env, {});
-});
-
-test("blocks a Gemini agent and a Claude->Gemini fallback when the account has a homeError", () => {
-  const brokenB = { ...settings.accounts[1], homeError: "agy home is missing" };
-  const brokenSettings: PolicySettings = {
-    ...settings,
-    activeAccount: "b",
-    accounts: [settings.accounts[0], brokenB],
-  };
-
-  const keptGemini = decide(input({ settings: brokenSettings }));
-  assert.deepEqual(keptGemini.env, {});
-  assert.deepEqual(keptGemini.event, {
-    kind: "blocked",
-    provider: "antigravity",
-    reason: "Google B: agy home is missing",
-    spareAccount: null,
-  });
-
-  const claudeFallback = decide(input({
-    config: { provider: "claude", modeId: "auto" },
-    settings: brokenSettings,
-    claude: usage(95, 10),
-  }));
-  assert.deepEqual(claudeFallback.env, {});
-  assert.deepEqual(claudeFallback.event, {
-    kind: "blocked",
-    provider: "claude",
-    reason: "Google B: agy home is missing",
-    spareAccount: null,
-  });
 });
 
 test("parses agy usage with the worst bucket per window", () => {
@@ -212,7 +424,7 @@ test("parses agy usage with the worst bucket per window", () => {
   assert.equal(all.resetsAt, "2026-11-26T13:00:00Z");
   assert.match(parseAgyUsage("not json", "x").error ?? "", /no JSON/);
   assert.match(parseAgyUsage('{"status":"SUCCESS","response":"/usage"}', "x").error ?? "", /no usage groups/);
-  assert.match(parseAgyUsage('{"status":"ERROR","error":"not signed in"}', "x").error ?? "", /not signed in/);
+  assert.match(parseAgyUsage('{"status":"ERROR","error":"not signed in"}', "x").error ?? "", /Sign in required/);
 });
 
 test("parses the Claude entry of the Paseo usage list", () => {

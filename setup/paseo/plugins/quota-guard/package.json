@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Paseo plugin: active Google account, usage caps, fallback and alerts. Paseo bundles the sources itself; this package only holds the type-check and test tooling.",
+  "description": "Paseo plugin: single-account usage caps, Gemini model guard, fallback and alerts. Paseo bundles the sources itself; this package only holds the type-check and test tooling.",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test \"server/*.test.ts\" \"shared/*.test.ts\""

@@ -4,8 +4,7 @@
 // Applies this config repo on the current machine in one run:
 //   1. fast-forwards ~/.claude (only on the sync branch, never pushes)
 //   2. runs scripts/agents/sync-agents.js (agy and Codex rules, hooks, skills)
-//   3. prepares ~/.agy-homes/b with scripts/setup/agy-homes.js (separate HOME for agy account B)
-//   4. rebuilds ~/.paseo/config.json with scripts/paseo/build-config.js when it is stale
+//   3. rebuilds ~/.paseo/config.json with scripts/paseo/build-config.js when it is stale
 //
 // Usage:
 //   node ~/.claude/scripts/setup/apply.js --host windows-pc [--dry-run]
@@ -22,7 +21,6 @@ const { parseArgs } = require('node:util')
 
 const ROOT = path.resolve(__dirname, '../..')
 const SYNC = path.join(ROOT, 'scripts', 'agents', 'sync-agents.js')
-const AGY_HOMES = path.join(ROOT, 'scripts', 'setup', 'agy-homes.js')
 const BUILD = path.join(ROOT, 'scripts', 'paseo', 'build-config.js')
 const QUIT_TRIES = 3
 
@@ -108,14 +106,7 @@ async function apply(options, deps) {
   else if (options.dryRun) step('agents', 'preview')
   else step('agents', /up to date/i.test(synced.stdout) ? 'ok' : 'changed')
 
-  // 3. Secondary agy account homes
-  const homes = deps.node(AGY_HOMES, options.dryRun ? ['--dry-run'] : [])
-  output(homes)
-  if (homes.status !== 0) step('agy-homes', 'failed', 'agy-homes.js failed')
-  else if (options.dryRun) step('agy-homes', 'preview')
-  else step('agy-homes', homes.stdout.includes('created') ? 'changed' : 'ok')
-
-  // 4. Paseo config
+  // 3. Paseo config
   if (!options.host) {
     step('paseo', 'skipped', 'no --host given')
   } else {
@@ -175,4 +166,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { apply, SYNC, AGY_HOMES, BUILD }
+module.exports = { apply, SYNC, BUILD }

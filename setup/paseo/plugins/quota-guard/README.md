@@ -1,32 +1,76 @@
 # quota-guard (Paseo plugin)
 
-Picks the Google account for new Antigravity agents, falls back between Gemini and Claude at a usage cap, and sends alerts. It never rotates accounts by itself: the account switch is manual.
+Enforces Gemini-only models on Antigravity (`agy`) agents for the host's single Google account, falls back between Antigravity and Claude at a usage cap, and sends quota alerts. Account switching is always manual in `agy` itself.
+
+## One account per host
+
+Each host uses one Google account stored in the daemon user's home directory (`~`). There is no account list or automatic rotation.
+
+To switch the Google account on a host manually:
+
+```bash
+AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
+```
+
+Inside `agy`, run `/logout`, then `/login` to sign in with the other Google account. If `agy` reports an auth failure, the plugin pauses automatic polling until you run a manual Refresh in Settings > Quota guard after signing back in.
 
 ## What it does
 
-| Hook | Action |
+| Hook / Source | Action |
 | --- | --- |
-| `agent.create.before` | Antigravity agent: enables file-based sign-in storage. For an account with its own home (`~/.agy-homes/<id>`) it sets `HOME` and `USERPROFILE` to that home, and `GIT_CONFIG_GLOBAL` (and `GH_CONFIG_DIR` on Linux) back to the real home. agy 1.5.18 ignores `ANTIGRAVITY_APP_DATA_DIR`, so HOME selects the account. A home outside `~` and `~/.agy-homes/`, or a missing home, blocks the agent. At the Gemini cap: starts the agent on Claude instead. Claude agent at the Claude cap: starts it on Gemini. If both are capped or fallback is off, blocks agent creation and sends an alert. Internal helper agents are skipped. |
+| `agent.create.before` | Detects the agent's role from daemon profiles (`quota-guard.role`), sets `quota-guard.readOnly` on the final config, and enforces model/fallback policy. For Antigravity agents: injects `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` and ensures `model` is in `geminiModels` (rewriting missing or disallowed models to `fallback.geminiModel` and notifying). At the Antigravity cap: starts the agent on Claude using `fallback.claudeByRole[role]` (falling back to `fallback.claudeModel`). Claude agent at the Claude cap: starts it on Antigravity (`agy`) with `fallback.geminiModel`. If both are capped or fallback is off, blocks agent creation and sends an alert. Sets `quota-guard.model` metadata to the final model. Internal helper agents are skipped. |
+| `agent.open.before` | On `reason === "create"` with `paseo.parent-agent-id`: blocks worker roles (`implementer`, `explorer`, `reviewer`) from starting child agents and sends a priority 4 alert. |
+| `workspace.create.before` | When `callerAgentId` is set: blocks worker roles from creating workspaces and sends a priority 4 alert. |
 | `agent.create.after` | Alert for each fallback, opens the agent on tap. |
-| `agent.turn.after` | Detects "usage limit reached" (Claude) and `RESOURCE_EXHAUSTED` (Gemini) in a short final reply or a failed turn. Marks the provider or account as capped until the reported reset, or one hour as an estimate. |
+| `agent.permission.before` | For read-only agents: approves a shell permission request at once when `server/readonly.ts` classifies the command as read-only. Every other request waits for a human. |
+| `agent.turn.after` | Detects "usage limit reached" (Claude) and `RESOURCE_EXHAUSTED` (Antigravity / Gemini) in a short final reply or a failed turn. Marks the provider as capped until the reported reset, or one hour as an estimate. When `handoff.enabled` is true and the agent references a GitHub ticket (`#<n>` or `<owner/repo>#<n>` in metadata, title, or its first user prompt), starts a replacement agent on the other provider in the same workspace/worktree (max once per ticket/chain, never raising `plan` permissions or exceeding caps). |
+| `quota-guard.antigravity` | Registers a Paseo usage source for Antigravity returning cached 5h and weekly Gemini windows (re-polling only when older than `pollSeconds`). |
 
-A fallback keeps the mode but never raises autonomy: `full-access` and `bypassPermissions` become accept-edits. Paseo stores the env per agent, so a running or resumed agent keeps the account it started with.
+A fallback keeps the mode but never raises autonomy: `full-access` and `bypassPermissions` become accept-edits.
 
-## Data sources
+### Read-only agents
 
-- Gemini: `agy -p /usage --output-format json` per account, every `pollSeconds` (default 300). The official Antigravity provider uses the same command. The published 0.17.5 plugin SDK's usage list omits the account keys, so the guard runs the command with each account's own environment. `geminiUsageGroups` matches a literal part of the group name (default `gemini`). The tested agy 1.5.18 account reported only a weekly window for "Gemini Models".
+An agent is read-only when it runs in `plan` mode and its `systemPrompt` starts with `Read-only review.` (the `reviewer` and `reviewer-claude` profiles). `agent.create.before` then sets the `quota-guard.readOnly` metadata flag and drops a flag that the caller set. In `plan` mode agy asks before each tool call. The plugin answers a shell prompt with the one-time `allow` action only when `server/readonly.ts` accepts the command. The check is an allow-list grammar that must hold for PowerShell and Bash:
+
+- Plain ASCII only. No `$`, backtick, brackets, braces, parentheses, `&`, `<`, `>`, `#`, `!`, `\\` or lone CR. So there are no variables, script blocks, subexpressions, redirects, call operators or comments.
+- A left-to-right tokenizer splits statements (`;`, new line), pipes and words. A quoted string must be a whole word and must not contain `"`, `\` or a new line, because Windows PowerShell 5.1 passes them to native programs wrongly. No word starts with `,`. All checks use the real unquoted value of each word.
+- Each command starts with an allow-listed reader: `Get-ChildItem`, `Get-Content`, `Select-String`, `rg`, `grep`, `cat`, `head`, `Select-Object`, `Measure-Object` and similar, or `git status|diff|log|show|ls-files|grep|blame|rev-parse`. File readers such as `Get-Content` and `Select-String` must be first in a pipe, because PowerShell reads piped files.
+- No argument names a `.env*` file (`.env.example` is fine), an absolute, home, UNC or drive path (`C:`, `env:`), `..`, `~` outside git (8.3 short names such as `ENV~1`), or a glob outside the listing commands.
+- `git`, `rg` and `grep` accept only options from exact allow-lists. Git and GNU grep accept abbreviated long options, so a deny-list cannot work. Options such as `-O`, `--output`, `--no-index`, `--pre`, `--hidden` and recursive `grep` stay manual. Git arguments with `%G` (signature placeholders start gpg) and `wc` long options stay manual.
+- `cd` needs exactly one relative path. `cd` alone and `cd -` leave the worktree.
+
+Commands with variables or script blocks, for example `$files = ...` or `ForEach-Object { ... }`, stay manual. The check is not a sandbox: `rg` still searches files that are not git-ignored. Keep secrets out of review worktrees.
+
+### Roles
+
+`agent.create.before` detects each non-internal agent's role (`orchestrator`, `implementer`, `explorer`, `reviewer`, or `unknown`) and stores it in `quota-guard.role` metadata (overwriting any caller-supplied value):
+
+- **Role detection**: matches the original `request.config` against `agentProfiles` by `provider`, `model`, and trimmed `systemPrompt`, breaking ties by `modeId` and `thinkingOptionId` (returning `unknown` if tied candidates map to different roles). Profile ids map as `explorer`, `orchestrator`, `implementer*`, `reviewer*`, else `unknown`. For plugin-initiated handoff replacements with no profile match, the role comes from `quota-guard.handoffProfile` (profile id).
+- **Role fallback map**: when an Antigravity agent falls back to Claude, `fallback.claudeByRole[role]` (default: `orchestrator` → `claude-opus-5-5`, `implementer` → `claude-sonnet-5-5`, `explorer` → `claude-haiku-5-5`, `reviewer` → `reviewer-claude`) is used before `fallback.claudeModel` (used for `unknown` or unset entries). If a Claude profile with that id exists, its `model`, `modeId` (clamped: `bypassPermissions` → `acceptEdits`, source `plan` stays `plan`), `thinkingOptionId`, and `systemPrompt` are applied; otherwise the value is used as a Claude model id. `quota-guard.readOnly` is computed on the final config so a `reviewer` falling back to `reviewer-claude` keeps read-only auto-approval.
+- **Worker tool guard**: `agent.open.before` (`reason === "create"` with `paseo.parent-agent-id`) and `workspace.create.before` (`callerAgentId`) refresh the caller agent and reject requests from worker roles (`implementer`, `explorer`, `reviewer`) with a priority 4 alert. If refreshing the caller fails, the hook logs a warning and does not block.
+- **Known gap**: Paseo has no plugin hook for `respond_to_permission`, so workers are only guarded against answering permissions via their profile prompt.
+
+## Data sources and alerts
+
+- Antigravity (`agy`): `agy usage --json` in `os.homedir()` with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, every `pollSeconds` (default 600). `geminiUsageGroups` matches a literal part of the group name (default `gemini`).
+- Third-party usage: parses the "Claude and GPT models" group (`3p-5h`, `3p-weekly`) separately as `thirdParty`. If a third-party percentage increases between two successful polls, sends a priority 4 alert (`Antigravity used Claude/GPT quota`).
+- Switch hint: when Gemini 5h or weekly usage reaches `switchHintPct` (default 85%), sends one notification per reset window (`Google account near limit`).
 - Claude: `paseo.providers.listUsage()` (the Paseo usage report), refreshed in hooks when older than one interval.
 - Values older than two intervals and values from limit messages show as "estimate".
 
 ## Settings
 
-Settings > Quota guard on any client of the host. The command center item "Switch Gemini account" opens the same screen. Settings are per host.
+Settings > Plugins > Quota guard on any client of the host (or Command Center: "Open Quota guard"). Settings are per host (schema version 3 drops legacy `accounts` and `activeAccount`).
 
 | Key | Default |
 | --- | --- |
-| `accounts` | `a` = `~`, `b` = `~/.agy-homes/b` (the agy HOME per account). `scripts/setup/agy-homes.js` creates the B home. Settings version 2 migrates the old `~/.gemini/antigravity-cli*` values. |
-| Caps | Gemini 90 % / 90 % per account, Claude 85 % (5h) / 80 % (weekly). Select a Google account to edit its caps. |
-| `fallback` | on, `claude-sonnet-5-5` and `gemini-4-hydrogen` |
+| `caps` | Antigravity 90 % / 90 %, Claude 85 % (5h) / 80 % (weekly) |
+| `fallback` | on, `claude-sonnet-5-5` and `gemini-4-hydrogen`, plus `claudeByRole` (`orchestrator: claude-opus-5-5`, `implementer: claude-sonnet-5-5`, `explorer: claude-haiku-5-5`, `reviewer: reviewer-claude`) |
+| `geminiModels` | `["gemini-4-hydrogen", "gemini-4-neon", "gemini-pro-orchestrator-neon"]` |
+| `switchHintPct` | `85` |
+| `pollSeconds` | `600` (60-3600) |
+| `geminiUsageGroups` | `"gemini"` |
+| `handoff` | off (`enabled: false`), `claudeProfile: "implementer-claude"`, `geminiProfile: "implementer"`, optional `claudeModel` / `geminiModel` overrides |
 | `ntfy` | off, `https://ntfy.sh`, empty topic |
 
 Daemon environment (OpenBao on the PC, the compose env file on the VPS), never settings:
@@ -37,14 +81,10 @@ Daemon environment (OpenBao on the PC, the compose env file on the VPS), never s
 | `NTFY_URL` | The only origin that receives the token, e.g. `https://ntfy.example.com` |
 | `AGY_COMMAND` | agy executable, default `agy` |
 
-The daemon environment controls the executable and allows the configured HTTPS ntfy origin. The settings can also use the public `https://ntfy.sh` origin. Requests refuse redirects and only attach the token to the configured origin.
-
-Push alerts through the Paseo apps need plugin notifications, which the published 0.17.5 SDK does not have yet. The plugin detects the API at runtime and reports "unsupported" until then; ntfy works on every version.
-
 ## Develop
 
-```
-npm install
+```bash
+npm ci
 npm run typecheck
 npm test
 ```

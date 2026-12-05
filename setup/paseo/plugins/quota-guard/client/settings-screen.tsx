@@ -11,11 +11,20 @@ import {
   SettingsSwitch,
 } from "@getpaseo/plugin/client/ui";
 import { guardSettings } from "../shared/settings.ts";
-import { readStatus, refreshStatus, sendTest, type GuardStatus } from "../shared/rpc.ts";
+import {
+  readHandoffOptions,
+  readStatus,
+  refreshStatus,
+  sendTest,
+  type GuardStatus,
+  type HandoffModelOption,
+  type HandoffOptions,
+  type HandoffProfileOption,
+} from "../shared/rpc.ts";
 
 type Ready = Extract<SettingsState<typeof guardSettings.schema>, { status: "ready" }>;
-type Values = Ready["values"];
 type UsageView = GuardStatus["claude"]["usage"];
+type ThirdPartyView = GuardStatus["gemini"]["thirdParty"];
 
 function pct(value: number | null): string {
   return value === null ? "?" : `${Math.round(value)}%`;
@@ -23,7 +32,11 @@ function pct(value: number | null): string {
 
 function describe(usage: UsageView, over: string | null): string {
   if (!usage) return "No data yet";
-  if (usage.error && usage.fiveHourPct === null && usage.weeklyPct === null) return usage.error;
+  if (usage.error && usage.fiveHourPct === null && usage.weeklyPct === null) {
+    return /sign in/i.test(usage.error)
+      ? "Run AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy, then /login, then Refresh."
+      : "Usage check failed; retrying on next poll.";
+  }
   const parts = [`5h ${pct(usage.fiveHourPct)}`, `week ${pct(usage.weeklyPct)}`];
   if (usage.resetsAt) parts.push(`resets ${new Date(usage.resetsAt).toLocaleString()}`);
   if (usage.estimate) parts.push("estimate");
@@ -31,9 +44,23 @@ function describe(usage: UsageView, over: string | null): string {
   return parts.join(" · ");
 }
 
-function parsePct(text: string): number | null {
+function describeThirdParty(thirdParty: ThirdPartyView): string | null {
+  if (!thirdParty) return null;
+  if (thirdParty.fiveHourPct === null && thirdParty.weeklyPct === null) return null;
+  return `5h ${pct(thirdParty.fiveHourPct)} · week ${pct(thirdParty.weeklyPct)}`;
+}
+
+function parseIntInRange(text: string, min: number, max: number): number | null {
   const value = Number(text.trim());
-  return Number.isInteger(value) && value >= 1 && value <= 100 ? value : null;
+  return Number.isInteger(value) && value >= min && value <= max ? value : null;
+}
+
+function parseModels(text: string): string[] | null {
+  const list = text
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return list.length > 0 ? list : null;
 }
 
 function useStatus() {
@@ -68,34 +95,36 @@ function useStatus() {
   return { status, error, busy, refresh: useCallback(() => void run(refresh), [run, refresh]) };
 }
 
-function StatusSection({ values, onSwitch, saving }: { values: Values; onSwitch(id: string): void; saving: boolean }) {
+function StatusSection() {
   const { status, error, busy, refresh } = useStatus();
-  const options = useMemo(
-    () => values.accounts.map((account) => ({ label: account.label, value: account.id })),
-    [values.accounts],
-  );
+  const geminiUsage = status?.gemini.usage ?? null;
+  const geminiError = geminiUsage?.error ?? null;
+  const thirdPartyHint = status ? describeThirdParty(status.gemini.thirdParty) : null;
+  const claudeUsage = status?.claude.usage ?? null;
+  const claudeError =
+    claudeUsage?.error && claudeUsage.fiveHourPct === null && claudeUsage.weeklyPct === null ? claudeUsage.error : null;
+
   return (
-    <SettingsSection title="Accounts and usage">
+    <SettingsSection title="Usage">
       <SettingsCard>
-        <SettingsSelect
-          label="Active Google account"
-          hint="New Gemini agents use this account. Running agents keep theirs."
-          value={values.activeAccount}
-          options={options}
-          disabled={saving}
-          onValueChange={onSwitch}
-        />
-        {status?.accounts.map((account) => (
+        {status ? (
           <SettingsRow
-            key={account.id}
-            label={account.id === status.activeAccount ? `${account.label} (active)` : account.label}
-            hint={describe(account.usage, account.over)}
+            label="Antigravity (Gemini)"
+            hint={describe(geminiUsage, status.gemini.over)}
+            error={geminiError}
           />
-        ))}
-        {status ? <SettingsRow label="Claude" hint={describe(status.claude.usage, status.claude.over)} /> : null}
+        ) : null}
+        {thirdPartyHint ? <SettingsRow label="Antigravity (Claude/GPT)" hint={thirdPartyHint} /> : null}
+        {status ? (
+          <SettingsRow
+            label="Claude"
+            hint={describe(claudeUsage, status.claude.over)}
+            error={claudeError}
+          />
+        ) : null}
         <SettingsAction
-          label="Usage"
-          hint="Paseo and agy reports. Old values are marked as estimate."
+          label="Usage reports"
+          hint="Single host agy account and Paseo usage. Old values are marked as estimate."
           actionLabel={busy ? "Refreshing…" : "Refresh"}
           disabled={busy}
           onPress={refresh}
@@ -106,54 +135,123 @@ function StatusSection({ values, onSwitch, saving }: { values: Values; onSwitch(
   );
 }
 
-function CapsSection({ settings, account }: { settings: Ready; account: Values["accounts"][number] }) {
-  const caps = settings.values.caps;
-  const geminiCaps = account.caps ?? caps.gemini;
+function CapsAndPolicySection({ settings }: { settings: Ready }) {
+  const { caps, fallback, pollSeconds, switchHintPct, geminiUsageGroups, geminiModels } = settings.values;
   const [draft, setDraft] = useState({
-    geminiFive: String(geminiCaps.fiveHourPct),
-    geminiWeek: String(geminiCaps.weeklyPct),
+    geminiFive: String(caps.gemini.fiveHourPct),
+    geminiWeek: String(caps.gemini.weeklyPct),
     claudeFive: String(caps.claude.fiveHourPct),
     claudeWeek: String(caps.claude.weeklyPct),
+    switchHint: String(switchHintPct),
+    pollSeconds: String(pollSeconds),
+    geminiUsageGroups,
+    geminiModels: geminiModels.join(", "),
+    geminiModel: fallback.geminiModel,
+    claudeModel: fallback.claudeModel,
   });
   const [error, setError] = useState<string | null>(null);
   const field = (key: keyof typeof draft) => (text: string) => setDraft((current) => ({ ...current, [key]: text }));
+
   const save = useCallback(async () => {
-    const numbers = [draft.geminiFive, draft.geminiWeek, draft.claudeFive, draft.claudeWeek].map(parsePct);
-    const [geminiFive, geminiWeek, claudeFive, claudeWeek] = numbers;
-    if (geminiFive === null || geminiWeek === null || claudeFive === null || claudeWeek === null) {
-      setError("Enter whole numbers from 1 to 100.");
+    const geminiFive = parseIntInRange(draft.geminiFive, 1, 100);
+    const geminiWeek = parseIntInRange(draft.geminiWeek, 1, 100);
+    const claudeFive = parseIntInRange(draft.claudeFive, 1, 100);
+    const claudeWeek = parseIntInRange(draft.claudeWeek, 1, 100);
+    const switchHint = parseIntInRange(draft.switchHint, 1, 100);
+    const poll = parseIntInRange(draft.pollSeconds, 60, 3600);
+    const models = parseModels(draft.geminiModels);
+    const groups = draft.geminiUsageGroups.trim();
+    const geminiModel = draft.geminiModel.trim();
+    const claudeModel = draft.claudeModel.trim();
+
+    if (
+      geminiFive === null ||
+      geminiWeek === null ||
+      claudeFive === null ||
+      claudeWeek === null ||
+      switchHint === null
+    ) {
+      setError("Enter whole numbers from 1 to 100 for percentages.");
+      return;
+    }
+    if (poll === null) {
+      setError("Poll interval must be a whole number from 60 to 3600 seconds.");
+      return;
+    }
+    if (!models || !groups || !geminiModel || !claudeModel) {
+      setError("Usage group, Gemini models, and fallback models cannot be empty.");
       return;
     }
     setError(null);
     await settings.save(
       {
         ...settings.values,
-        accounts: settings.values.accounts.map((entry) =>
-          entry.id === account.id ? { ...entry, caps: { fiveHourPct: geminiFive, weeklyPct: geminiWeek } } : entry,
-        ),
-        caps: { ...settings.values.caps, claude: { fiveHourPct: claudeFive, weeklyPct: claudeWeek } },
+        caps: {
+          gemini: { fiveHourPct: geminiFive, weeklyPct: geminiWeek },
+          claude: { fiveHourPct: claudeFive, weeklyPct: claudeWeek },
+        },
+        switchHintPct: switchHint,
+        pollSeconds: poll,
+        geminiUsageGroups: groups,
+        geminiModels: models,
+        fallback: { ...settings.values.fallback, geminiModel, claudeModel },
       },
       settings.revision,
     );
-  }, [account.id, draft, settings]);
+  }, [draft, settings]);
+
   return (
-    <SettingsSection title="Caps (percent used)">
+    <SettingsSection title="Caps and routing">
       <SettingsCard>
-        <SettingsInput label={`${account.label} 5h`} initialValue={draft.geminiFive} onChangeText={field("geminiFive")} />
-        <SettingsInput label={`${account.label} weekly`} initialValue={draft.geminiWeek} onChangeText={field("geminiWeek")} />
-        <SettingsInput label="Claude 5h" initialValue={draft.claudeFive} onChangeText={field("claudeFive")} />
-        <SettingsInput label="Claude weekly" initialValue={draft.claudeWeek} onChangeText={field("claudeWeek")} />
+        <SettingsInput label="Gemini 5h cap (%)" initialValue={draft.geminiFive} onChangeText={field("geminiFive")} />
+        <SettingsInput label="Gemini weekly cap (%)" initialValue={draft.geminiWeek} onChangeText={field("geminiWeek")} />
+        <SettingsInput label="Claude 5h cap (%)" initialValue={draft.claudeFive} onChangeText={field("claudeFive")} />
+        <SettingsInput label="Claude weekly cap (%)" initialValue={draft.claudeWeek} onChangeText={field("claudeWeek")} />
+        <SettingsInput
+          label="Switch hint (%)"
+          hint="Notify once per reset window when Gemini usage reaches this percentage."
+          initialValue={draft.switchHint}
+          onChangeText={field("switchHint")}
+        />
+        <SettingsInput
+          label="Poll interval (seconds)"
+          hint="60 to 3600 seconds."
+          initialValue={draft.pollSeconds}
+          onChangeText={field("pollSeconds")}
+        />
+        <SettingsInput
+          label="Gemini usage groups"
+          hint="Case-insensitive substring matching agy usage group names."
+          initialValue={draft.geminiUsageGroups}
+          onChangeText={field("geminiUsageGroups")}
+        />
+        <SettingsInput
+          label="Allowed Gemini models"
+          hint="Comma-separated list. Non-matching antigravity models are replaced."
+          initialValue={draft.geminiModels}
+          onChangeText={field("geminiModels")}
+        />
+        <SettingsInput
+          label="Fallback Gemini model"
+          initialValue={draft.geminiModel}
+          onChangeText={field("geminiModel")}
+        />
+        <SettingsInput
+          label="Fallback Claude model (unknown role)"
+          initialValue={draft.claudeModel}
+          onChangeText={field("claudeModel")}
+        />
         <SettingsAction
-          label="Caps apply to new agents"
-          actionLabel="Save caps"
+          label="Settings apply to new agents"
+          actionLabel="Save"
           disabled={settings.saving}
           onPress={() => void save()}
           error={error ?? settings.saveError}
         />
         <SettingsSwitch
           label="Fall back to the other provider"
-          hint={`Gemini > ${settings.values.fallback.claudeModel}, Claude > ${settings.values.fallback.geminiModel}`}
-          value={settings.values.fallback.enabled}
+          hint={`Antigravity > ${fallback.claudeModel}, Claude > ${fallback.geminiModel}`}
+          value={fallback.enabled}
           disabled={settings.saving}
           onValueChange={(enabled) =>
             void settings.save(
@@ -167,55 +265,209 @@ function CapsSection({ settings, account }: { settings: Ready; account: Values["
   );
 }
 
-function AccountsSection({ settings }: { settings: Ready }) {
-  const [draft, setDraft] = useState({ id: "", label: "", home: "" });
+const PROFILE_DEFAULT = "__profile__";
+
+type SelectOption = { readonly label: string; readonly value: string };
+
+function buildProfileSelectOptions(
+  profiles: readonly HandoffProfileOption[],
+  currentValue: string,
+): SelectOption[] {
+  const options: SelectOption[] = [];
+  let hasCurrent = false;
+  for (const profile of profiles) {
+    const label = profile.model ? `${profile.name} (${profile.model})` : profile.name;
+    options.push({ value: profile.id, label });
+    if (profile.id === currentValue) {
+      hasCurrent = true;
+    }
+  }
+  if (!hasCurrent) {
+    options.unshift({ value: currentValue, label: currentValue });
+  }
+  return options;
+}
+
+function formatModelLabel(model: HandoffModelOption): string {
+  return model.label === model.id ? model.id : `${model.label} (${model.id})`;
+}
+
+function buildModelSelectOptions(
+  models: readonly HandoffModelOption[],
+  extraIds: readonly (string | undefined)[],
+): SelectOption[] {
+  const options: SelectOption[] = [{ value: PROFILE_DEFAULT, label: "Use profile default" }];
+  const seen = new Set<string>();
+  for (const model of models) {
+    if (seen.has(model.id)) continue;
+    seen.add(model.id);
+    options.push({ value: model.id, label: formatModelLabel(model) });
+  }
+  for (const extra of extraIds) {
+    if (!extra || seen.has(extra)) continue;
+    seen.add(extra);
+    options.push({ value: extra, label: extra });
+  }
+  return options;
+}
+
+function useHandoffOptions() {
+  const read = useRpc(readHandoffOptions);
+  const [options, setOptions] = useState<HandoffOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { values } = settings;
-  const add = useCallback(async () => {
-    const account = { id: draft.id.trim(), label: draft.label.trim(), home: draft.home.trim() };
-    if (!/^[a-z0-9-]{1,20}$/.test(account.id) || !account.label || !account.home) {
-      setError("Enter an ID (a-z, 0-9, -), a label and an app data directory.");
-      return;
-    }
-    if (values.accounts.some((entry) => entry.id === account.id)) {
-      setError("This ID exists already.");
-      return;
-    }
-    setError(null);
-    await settings.save({ ...values, accounts: [...values.accounts, account] }, settings.revision);
-  }, [draft, settings, values]);
-  const remove = useCallback(
-    (id: string) =>
-      void settings.save({ ...values, accounts: values.accounts.filter((entry) => entry.id !== id) }, settings.revision),
-    [settings, values],
+
+  useEffect(() => {
+    let active = true;
+    read({})
+      .then((next) => {
+        if (active) {
+          setOptions(next);
+          setError(null);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : "Could not load handoff options");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [read]);
+
+  return { options, error };
+}
+
+function HandoffSection({ settings }: { settings: Ready }) {
+  const { handoff, fallback, geminiModels } = settings.values;
+  const { options, error: optionsError } = useHandoffOptions();
+  const allowedGemini = useMemo(() => new Set(geminiModels), [geminiModels]);
+
+  const claudeProfiles = useMemo(
+    () => (options?.profiles.claude ?? []).filter((profile) => profile.modeId !== "plan"),
+    [options],
   );
+  const geminiProfiles = useMemo(
+    () =>
+      (options?.profiles.gemini ?? []).filter(
+        (profile) => profile.modeId !== "plan" && (!profile.model || allowedGemini.has(profile.model)),
+      ),
+    [options, allowedGemini],
+  );
+
+  const claudeProfileOptions = useMemo(
+    () => buildProfileSelectOptions(claudeProfiles, handoff.claudeProfile),
+    [claudeProfiles, handoff.claudeProfile],
+  );
+  const geminiProfileOptions = useMemo(
+    () => buildProfileSelectOptions(geminiProfiles, handoff.geminiProfile),
+    [geminiProfiles, handoff.geminiProfile],
+  );
+
+  const claudeModelOptions = useMemo(
+    () => buildModelSelectOptions(options?.models.claude ?? [], [fallback.claudeModel, handoff.claudeModel]),
+    [options, fallback.claudeModel, handoff.claudeModel],
+  );
+  const geminiModelItems = useMemo(() => {
+    const labelMap = new Map((options?.models.gemini ?? []).map((entry) => [entry.id, entry.label]));
+    return geminiModels.map((id) => ({ id, label: labelMap.get(id) ?? id }));
+  }, [options, geminiModels]);
+  const geminiModelOptions = useMemo(
+    () => buildModelSelectOptions(geminiModelItems, []),
+    [geminiModelItems],
+  );
+
+  const effectiveGeminiFallback = allowedGemini.has(fallback.geminiModel)
+    ? fallback.geminiModel
+    : geminiModels[0];
+  const geminiModelDisallowed =
+    Boolean(handoff.geminiModel) && !allowedGemini.has(handoff.geminiModel ?? "");
+  const geminiModelValue =
+    handoff.geminiModel && allowedGemini.has(handoff.geminiModel)
+      ? handoff.geminiModel
+      : PROFILE_DEFAULT;
+
+  const saveHandoff = useCallback(
+    (next: Ready["values"]["handoff"]) => {
+      void settings.save({ ...settings.values, handoff: next }, settings.revision);
+    },
+    [settings],
+  );
+
   return (
-    <SettingsSection title="Google accounts">
+    <SettingsSection title="Ticket handoff">
       <SettingsCard>
-        {values.accounts.map((account) => (
-          <SettingsAction
-            key={account.id}
-            label={`${account.label} (${account.id})`}
-            hint={account.home}
-            actionLabel="Remove"
-            disabled={settings.saving || account.id === values.activeAccount}
-            onPress={() => remove(account.id)}
-          />
-        ))}
-        <SettingsInput label="New account ID" placeholder="c" onChangeText={(id) => setDraft((d) => ({ ...d, id }))} />
-        <SettingsInput label="Label" placeholder="Google C" onChangeText={(label) => setDraft((d) => ({ ...d, label }))} />
-        <SettingsInput
-          label="agy HOME (~ or ~/.agy-homes/<id>)"
-          placeholder="~/.agy-homes/c"
-          onChangeText={(home) => setDraft((d) => ({ ...d, home }))}
-        />
-        <SettingsAction
-          label="Sign in once in a terminal first (see the setup guide)"
-          actionLabel="Add account"
+        <SettingsSwitch
+          label="Hand off ticket on limit"
+          hint="Starts a replacement agent on the other provider when a ticket agent hits its limit."
+          value={handoff.enabled}
           disabled={settings.saving}
-          onPress={() => void add()}
-          error={error}
+          error={settings.saveError}
+          onValueChange={(enabled) => saveHandoff({ ...handoff, enabled })}
         />
+        {optionsError ? <SettingsRow label="Handoff options" error={optionsError} /> : null}
+        <SettingsSelect
+          label="Claude handoff profile"
+          hint="Profile used when an Antigravity agent hits its limit."
+          value={handoff.claudeProfile}
+          options={claudeProfileOptions}
+          disabled={settings.saving}
+          onValueChange={(claudeProfile) => saveHandoff({ ...handoff, claudeProfile })}
+        />
+        <SettingsSelect
+          label="Claude handoff model"
+          hint="Optional model override for Claude handoff agents."
+          value={handoff.claudeModel ?? PROFILE_DEFAULT}
+          options={claudeModelOptions}
+          disabled={settings.saving}
+          onValueChange={(value) => {
+            if (value === PROFILE_DEFAULT) {
+              const { claudeModel: _removed, ...rest } = handoff;
+              saveHandoff(rest);
+            } else {
+              saveHandoff({ ...handoff, claudeModel: value });
+            }
+          }}
+        />
+        <SettingsSelect
+          label="Antigravity handoff profile"
+          hint="Profile used when a Claude agent hits its limit."
+          value={handoff.geminiProfile}
+          options={geminiProfileOptions}
+          disabled={settings.saving}
+          onValueChange={(geminiProfile) => saveHandoff({ ...handoff, geminiProfile })}
+        />
+        <SettingsSelect
+          label="Antigravity handoff model"
+          hint="Optional Gemini model override from Allowed Gemini models."
+          value={geminiModelValue}
+          options={geminiModelOptions}
+          disabled={settings.saving}
+          error={
+            geminiModelDisallowed
+              ? `Saved model "${handoff.geminiModel}" is not in Allowed Gemini models and falls back to ${effectiveGeminiFallback}.`
+              : null
+          }
+          onValueChange={(value) => {
+            if (value === PROFILE_DEFAULT) {
+              const { geminiModel: _removed, ...rest } = handoff;
+              saveHandoff(rest);
+            } else {
+              saveHandoff({ ...handoff, geminiModel: value });
+            }
+          }}
+        />
+        {geminiModelDisallowed ? (
+          <SettingsAction
+            label="Clear disallowed Antigravity handoff model"
+            actionLabel="Reset"
+            disabled={settings.saving}
+            onPress={() => {
+              const { geminiModel: _removed, ...rest } = handoff;
+              saveHandoff(rest);
+            }}
+          />
+        ) : null}
       </SettingsCard>
     </SettingsSection>
   );
@@ -226,7 +478,10 @@ function NotifySection({ settings }: { settings: Ready }) {
   const [draft, setDraft] = useState({ url: settings.values.ntfy.url, topic: settings.values.ntfy.topic });
   const [result, setResult] = useState<string | null>(null);
   const save = (enabled: boolean) =>
-    void settings.save({ ...settings.values, ntfy: { enabled, url: draft.url.trim(), topic: draft.topic.trim() } }, settings.revision);
+    void settings.save(
+      { ...settings.values, ntfy: { enabled, url: draft.url.trim(), topic: draft.topic.trim() } },
+      settings.revision,
+    );
   const runTest = useCallback(async () => {
     try {
       const delivery = await test({});
@@ -278,17 +533,11 @@ export function GuardSettingsScreen({ theme }: PluginSurfaceProps) {
         ) : null}
       </SettingsSection>
     );
-  const switchAccount = (activeAccount: string) =>
-    void settings.save({ ...settings.values, activeAccount }, settings.revision);
   return (
     <>
-      <StatusSection values={settings.values} onSwitch={switchAccount} saving={settings.saving} />
-      <CapsSection
-        key={settings.values.activeAccount}
-        settings={settings}
-        account={settings.values.accounts.find((account) => account.id === settings.values.activeAccount) ?? settings.values.accounts[0]}
-      />
-      <AccountsSection settings={settings} />
+      <StatusSection />
+      <CapsAndPolicySection settings={settings} />
+      <HandoffSection settings={settings} />
       <NotifySection settings={settings} />
     </>
   );

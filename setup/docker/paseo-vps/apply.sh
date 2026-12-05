@@ -9,8 +9,7 @@
 #
 # 1. Fast-forwards ~/.claude in the container (pull only, pushes are disabled).
 # 2. Installs the shared Antigravity rules, hooks and skills.
-# 3. Creates ~/.agy-homes/b for secondary agy accounts.
-# 4. If ~/.paseo/config.json is stale: stops the container, writes the config
+# 3. If ~/.paseo/config.json is stale: stops the container, writes the config
 #    from a one-off container without network, and starts the container again.
 set -euo pipefail
 
@@ -48,8 +47,6 @@ echo "[pull] $cfg"
 in_container git -C "$cfg" pull --ff-only --autostash
 echo "[agents] Antigravity rules, hooks and skills"
 in_container node "$cfg/scripts/agents/sync-agents.js" --only agy
-echo "[agy-homes] separate HOME for agy account B"
-in_container node "$cfg/scripts/setup/agy-homes.js"
 
 echo "[paseo] checking the config"
 if check="$(in_container node "$cfg/scripts/paseo/build-config.js" --host vps --check 2>&1)"; then

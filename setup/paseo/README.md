@@ -6,9 +6,10 @@ The Paseo daemon reads `~/.paseo/config.json` as plain JSON. This folder holds t
 | --- | --- |
 | `config.base.jsonc` | Settings for every host: relay, profiles, providers, plugins |
 | `hosts/windows-pc.jsonc` | Host #1, the Windows PC |
+| `hosts/macbook.jsonc` | MacBook running Paseo Desktop with local Claude and Antigravity agents |
 | `hosts/vps.jsonc` | Host #2, the container on the VPS |
-| `schema/paseo.config.v1.json` | Copy of https://paseo.sh/schemas/paseo.config.v1.json (Paseo 0.17.5, checked 2026-11-26) |
-| `plugins/quota-guard/` | Custom plugin: active Google account, caps, fallback, notifications |
+| `schema/paseo.config.v1.json` | Copy of https://paseo.sh/schemas/paseo.config.v1.json (Paseo 0.18.2, checked 2026-12-02) |
+| `plugins/quota-guard/` | Custom plugin: Gemini model policy, caps, fallback by role, worker guard, ticket handoff, notifications |
 
 ## Build
 
@@ -22,6 +23,35 @@ By hand:
 4. Start the daemon again.
 
 The build keeps the keys that the daemon owns: `daemon.auth`, `pluginsEnabled`, relay endpoints and installed plugins. It never turns on `pluginsEnabled`. It prints key paths only, never values. `--check` exits with 1 when the file is out of date.
+
+## Antigravity account and model
+
+Each host uses one Google account. Paseo and the terminal must use the same token store, so always set `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` before you start `agy` by hand.
+
+Switch the account (manual only, no rotation, never copy token files):
+
+| Host | Command |
+| --- | --- |
+| Windows (PowerShell) | `$env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'; agy` |
+| macOS | `bash ~/.claude/scripts/setup/macbook.sh login` |
+| VPS | `docker exec -it --user paseo -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy` |
+
+1. In agy, run `/logout`, then `/login`, and complete the sign-in in the browser.
+2. Check with `agy usage --json`.
+3. In quota-guard, press refresh. After an auth error, quota-guard stops polling until you refresh.
+
+Models: agents use only Gemini models. The profiles pick the model (`implementer`, `implementer-fast`: Hydrogen; `implementer-hard`: Orchestrator (Neon); `reviewer`: Neon). quota-guard replaces any other antigravity model with `gemini-4-hydrogen`. `sync-agents.js` (part of `apply.js`) sets the default for a plain `agy` run to `Gemini 4 Hydrogen (High)` in `~/.gemini/antigravity-cli/settings.json` and keeps the other keys.
+
+If a headless `/login` on the VPS shows no URL and code, report it. Do not set `SSH_CONNECTION` in the provider env.
+
+## Plugins
+
+| Plugin | Source | Setup |
+| --- | --- | --- |
+| quota-guard | `plugins/quota-guard/` in this repo | [README](plugins/quota-guard/README.md) |
+| Turn Speed | Paseo plugin catalog | [plugin guide](plugin-guide.md#turn-speed-142) |
+
+Smart Session and Progress were removed on 2026-12-02. Ticket comments, `/handoff` and the quota-guard handoff replace them.
 
 ## Refresh the schema
 

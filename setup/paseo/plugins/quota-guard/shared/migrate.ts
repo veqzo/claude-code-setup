@@ -2,28 +2,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function migrateHome(home: string): string {
-  const normalized = home.replaceAll("\\", "/").replace(/\/+$/, "");
-  if (normalized === "~/.gemini/antigravity-cli") return "~";
-  const prefix = "~/.gemini/antigravity-cli-";
-  if (normalized.startsWith(prefix)) {
-    const suffix = normalized.slice(prefix.length);
-    if (suffix && !suffix.includes("/")) return `~/.agy-homes/${suffix}`;
+function findActiveAccount(accounts: unknown, activeAccount: unknown): Record<string, unknown> | null {
+  if (!Array.isArray(accounts)) return null;
+  const records = accounts.filter(isRecord);
+  if (typeof activeAccount === "string") {
+    return records.find((entry) => entry.id === activeAccount) ?? null;
   }
-  return home;
+  return records[0] ?? null;
 }
 
 /** Migrates stored quota-guard settings from earlier schema versions. */
 export function migrateSettings(values: unknown, fromVersion: number): unknown {
-  if (fromVersion >= 2 || !isRecord(values) || !Array.isArray(values.accounts)) {
+  if (fromVersion >= 3 || !isRecord(values)) {
     return values;
   }
-  return {
-    ...values,
-    accounts: values.accounts.map((entry) => {
-      if (!isRecord(entry)) return entry;
-      if (typeof entry.home !== "string") return { ...entry };
-      return { ...entry, home: migrateHome(entry.home) };
-    }),
-  };
+  const { accounts, activeAccount, ...rest } = values;
+  const oldActive = findActiveAccount(accounts, activeAccount);
+  const existingCaps = isRecord(rest.caps) ? rest.caps : null;
+  if (oldActive && isRecord(oldActive.caps) && (!existingCaps || existingCaps.gemini === undefined)) {
+    rest.caps = { ...(existingCaps ?? {}), gemini: { ...oldActive.caps } };
+  }
+  return rest;
 }

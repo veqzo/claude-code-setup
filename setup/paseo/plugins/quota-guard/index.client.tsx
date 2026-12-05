@@ -8,11 +8,10 @@ export default function contribute(client: PluginClientContext) {
     icon: "Gauge",
     Component: GuardSettingsScreen,
   });
-  // The manual account switch: one entry in the command center opens the screen.
   client.addCommandCenterItem({
-    id: "switch-account",
-    title: "Switch Gemini account",
-    icon: "ArrowLeftRight",
+    id: "quota-guard",
+    title: "Open Quota guard",
+    icon: "Gauge",
     context: "global",
     onSelect({ openSettings }) {
       openSettings("quota-guard");

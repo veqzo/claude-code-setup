@@ -1,12 +1,31 @@
-// Parsers for usage reports and limit messages. Pure and dependency-free so
-// `node --test` runs them directly.
-import type { Usage } from "./policy.ts";
+// Parsers for usage reports, limit messages, and usage alert detection.
+// Pure and dependency-free so `node --test` runs it directly.
+import type { ThirdPartyUsage, Usage } from "./policy.ts";
 
 const FIVE_HOURS = 5 * 3600;
 const WEEK = 7 * 86400;
 
+export const AUTH_ERROR_MESSAGE = "Sign in required: run `agy`, then /login";
+const AUTH_FAILURE_PATTERN =
+  /sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|eligib|authenticat|accounts\.google\.com|token (?:expired|invalid|revoked)|unauthori[sz]ed|unauthenticated/i;
+const THIRD_PARTY_GROUP = /claude\s*(?:and|&)\s*gpt/i;
+
+export function isAuthFailureText(text: string): boolean {
+  return AUTH_FAILURE_PATTERN.test(text);
+}
+
 export function unknownUsage(error: string | null, fetchedAt: string | null = null): Usage {
-  return { fiveHourPct: null, weeklyPct: null, resetsAt: null, fetchedAt, estimate: true, limitUntil: null, error };
+  return {
+    fiveHourPct: null,
+    weeklyPct: null,
+    resetsAt: null,
+    fiveHourResetsAt: null,
+    weeklyResetsAt: null,
+    fetchedAt,
+    estimate: true,
+    limitUntil: null,
+    error,
+  };
 }
 
 interface Window {
@@ -15,8 +34,19 @@ interface Window {
   resetsAt: string | null;
 }
 
+export interface AgyReport {
+  gemini: Usage;
+  thirdParty: ThirdPartyUsage | null;
+  authError: boolean;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function usedPctFromFraction(remainingFraction: number): number {
+  const clamped = Math.min(100, Math.max(0, (1 - remainingFraction) * 100));
+  return Math.round(clamped * 100) / 100;
 }
 
 function summarize(windows: Window[], fetchedAt: string): Usage {
@@ -31,6 +61,8 @@ function summarize(windows: Window[], fetchedAt: string): Usage {
     fiveHourPct: five?.usedPct ?? null,
     weeklyPct: week?.usedPct ?? null,
     resetsAt: resets[0]?.resetsAt ?? null,
+    fiveHourResetsAt: five?.resetsAt ?? null,
+    weeklyResetsAt: week?.resetsAt ?? null,
     fetchedAt,
     estimate: false,
     limitUntil: null,
@@ -38,28 +70,68 @@ function summarize(windows: Window[], fetchedAt: string): Usage {
   };
 }
 
+function extractThirdParty(groups: Record<string, unknown>[]): ThirdPartyUsage | null {
+  let fiveHourPct: number | null = null;
+  let weeklyPct: number | null = null;
+
+  for (const group of groups) {
+    const groupName = typeof group.name === "string" ? group.name : "";
+    const isThirdPartyGroup = THIRD_PARTY_GROUP.test(groupName);
+    if (!Array.isArray(group.buckets)) continue;
+    for (const bucket of group.buckets) {
+      if (!isRecord(bucket) || bucket.disabled === true) continue;
+      if (typeof bucket.remaining_fraction !== "number") continue;
+      const id = typeof bucket.id === "string" ? bucket.id : "";
+      const window = typeof bucket.window === "string" ? bucket.window.trim().toLowerCase() : "";
+      if (id === "3p-5h" || (isThirdPartyGroup && window === "5h")) {
+        fiveHourPct = usedPctFromFraction(bucket.remaining_fraction);
+      } else if (id === "3p-weekly" || (isThirdPartyGroup && window === "weekly")) {
+        weeklyPct = usedPctFromFraction(bucket.remaining_fraction);
+      }
+    }
+  }
+
+  if (fiveHourPct === null && weeklyPct === null) return null;
+  return { fiveHourPct, weeklyPct };
+}
+
 /**
- * Parses `agy -p /usage --output-format json`. Only model groups whose name
- * matches `groups` count (all groups when none match). Inside them the bucket
- * with the highest use wins, because one exhausted bucket already stops the
- * agents that use it.
+ * Parses `agy usage --json`. Returns Gemini usage, separate third-party
+ * (Claude and GPT) usage, and whether the response indicates an auth failure.
  */
-export function parseAgyUsage(stdout: string, fetchedAt: string, groups = "gemini"): Usage {
+export function parseAgyReport(stdout: string, fetchedAt: string, groups = "gemini"): AgyReport {
   let data: unknown;
   try {
     data = JSON.parse(stdout);
   } catch {
-    return unknownUsage("agy returned no JSON", fetchedAt);
+    if (isAuthFailureText(stdout)) {
+      return { gemini: unknownUsage(AUTH_ERROR_MESSAGE, fetchedAt), thirdParty: null, authError: true };
+    }
+    return { gemini: unknownUsage("agy returned no JSON", fetchedAt), thirdParty: null, authError: false };
   }
-  if (!isRecord(data)) return unknownUsage("agy returned an unexpected format", fetchedAt);
+  if (!isRecord(data)) {
+    return { gemini: unknownUsage("agy returned an unexpected format", fetchedAt), thirdParty: null, authError: false };
+  }
   if (data.status !== "SUCCESS") {
+    // Only sign-in failures stop the timer; other failures (network, timeout) retry on the next poll.
     const detail = typeof data.error === "string" ? data.error : `status ${String(data.status)}`;
-    return unknownUsage(`agy usage failed: ${detail.slice(0, 200)}`, fetchedAt);
+    if (isAuthFailureText(detail) || isAuthFailureText(String(data.response ?? ""))) {
+      return { gemini: unknownUsage(AUTH_ERROR_MESSAGE, fetchedAt), thirdParty: null, authError: true };
+    }
+    return {
+      gemini: unknownUsage(`agy usage failed: ${detail.slice(0, 200)}`, fetchedAt),
+      thirdParty: null,
+      authError: false,
+    };
   }
   const command = isRecord(data.command) ? data.command : null;
   const reported = command && isRecord(command.data) ? command.data.groups : null;
   if (command?.name !== "usage" || !Array.isArray(reported)) {
-    return unknownUsage("agy returned no usage groups", fetchedAt);
+    const detail = [data.error, data.response].filter((value): value is string => typeof value === "string").join(" ");
+    if (isAuthFailureText(detail || stdout)) {
+      return { gemini: unknownUsage(AUTH_ERROR_MESSAGE, fetchedAt), thirdParty: null, authError: true };
+    }
+    return { gemini: unknownUsage("agy returned no usage groups", fetchedAt), thirdParty: null, authError: false };
   }
   const named = reported.filter(
     (group): group is Record<string, unknown> => isRecord(group) && Array.isArray(group.buckets),
@@ -77,13 +149,25 @@ export function parseAgyUsage(stdout: string, fetchedAt: string, groups = "gemin
       if (!kind) continue;
       windows.push({
         kind,
-        usedPct: Math.min(100, Math.max(0, (1 - bucket.remaining_fraction) * 100)),
+        usedPct: usedPctFromFraction(bucket.remaining_fraction),
         resetsAt: typeof bucket.reset_time === "string" ? bucket.reset_time : null,
       });
     }
   }
-  if (windows.length === 0) return unknownUsage("agy reported no 5h or weekly quota", fetchedAt);
-  return summarize(windows, fetchedAt);
+  const thirdParty = extractThirdParty(named);
+  if (windows.length === 0) {
+    return { gemini: unknownUsage("agy reported no 5h or weekly quota", fetchedAt), thirdParty, authError: false };
+  }
+  return { gemini: summarize(windows, fetchedAt), thirdParty, authError: false };
+}
+
+/**
+ * Parses `agy usage --json`. Only model groups whose name matches `groups`
+ * count (all groups when none match). Inside them the bucket with the highest
+ * use wins.
+ */
+export function parseAgyUsage(stdout: string, fetchedAt: string, groups = "gemini"): Usage {
+  return parseAgyReport(stdout, fetchedAt, groups).gemini;
 }
 
 function windowKind(window: Record<string, unknown>): Window["kind"] | null {
@@ -152,4 +236,56 @@ export function markLimited(usage: Usage | undefined, now: Date): Usage {
 export function withAge(usage: Usage, now: Date, maxAgeMs: number): Usage {
   if (!usage.fetchedAt || usage.estimate) return usage;
   return now.getTime() - Date.parse(usage.fetchedAt) > maxAgeMs ? { ...usage, estimate: true } : usage;
+}
+
+export interface SwitchHint {
+  kind: "5h" | "weekly";
+  resetsAt: string | null;
+  key: string;
+  usedPct: number;
+}
+
+/**
+ * Returns at most one switch hint per reset window when Gemini 5h or weekly
+ * usage meets or exceeds `switchHintPct`. Mutates `sentKeys` so the same window
+ * notifies only once, and clears a window's key when usage drops below the threshold.
+ */
+export function collectSwitchHints(usage: Usage | undefined, switchHintPct: number, sentKeys: Set<string>): SwitchHint[] {
+  if (!usage || usage.error) return [];
+  const checks: Array<{ kind: SwitchHint["kind"]; usedPct: number | null; resetsAt: string | null }> = [
+    { kind: "5h", usedPct: usage.fiveHourPct, resetsAt: usage.fiveHourResetsAt ?? null },
+    { kind: "weekly", usedPct: usage.weeklyPct, resetsAt: usage.weeklyResetsAt ?? null },
+  ];
+  const hints: SwitchHint[] = [];
+  for (const entry of checks) {
+    if (entry.usedPct === null) continue;
+    const key = `switch-hint:${entry.kind}:${entry.resetsAt ?? "unknown"}`;
+    if (entry.usedPct < switchHintPct) {
+      sentKeys.delete(key);
+      continue;
+    }
+    if (sentKeys.has(key)) continue;
+    sentKeys.add(key);
+    hints.push({ kind: entry.kind, resetsAt: entry.resetsAt, key, usedPct: entry.usedPct });
+  }
+  return hints;
+}
+
+/**
+ * Returns a description when any third-party (Claude/GPT) window increased
+ * between two successful polls, or null otherwise (including on the first poll).
+ */
+export function detectThirdPartyIncrease(
+  previous: ThirdPartyUsage | null,
+  current: ThirdPartyUsage | null,
+): string | null {
+  if (!previous || !current) return null;
+  const changes: string[] = [];
+  if (previous.fiveHourPct !== null && current.fiveHourPct !== null && current.fiveHourPct > previous.fiveHourPct) {
+    changes.push(`5h ${Math.round(previous.fiveHourPct)}% -> ${Math.round(current.fiveHourPct)}%`);
+  }
+  if (previous.weeklyPct !== null && current.weeklyPct !== null && current.weeklyPct > previous.weeklyPct) {
+    changes.push(`weekly ${Math.round(previous.weeklyPct)}% -> ${Math.round(current.weeklyPct)}%`);
+  }
+  return changes.length > 0 ? changes.join(", ") : null;
 }

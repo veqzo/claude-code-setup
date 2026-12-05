@@ -18,13 +18,13 @@ Detect from files in the project root (monorepos: check each subproject director
 | `package.json` | `typecheck` script, else `npx tsc --noEmit`; then `build` script | `lint` script (eslint) | `test` script (vitest, run once, not watch) |
 | `compose*.y*ml` / `docker-compose*.y*ml` | `docker compose config -q` | n/a | n/a |
 
-- Use the package manager matching the lockfile (`pnpm-lock.yaml`, `yarn.lock`, `bun.lockb`, else npm).
+- Use the package manager matching the lockfile (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock` or the older `bun.lockb`, else npm).
 - Without `uv`, fall back to `python -m ruff` / `python -m pytest` inside the active venv.
 - Skip a check that the project does not configure and say so in the report; never invent tooling.
 
 ## Steps (in order)
 
-1. **Build**: compile/build. If it fails, report errors and STOP; fix them one at a time, then re-run.
+1. **Build**: compile/build. If it fails, report the errors, mark the later checks SKIPPED and stop. Do not edit code unless the user asks.
 2. **Types**: mypy/pyright, Kotlin compile, `tsc`. Report errors as file:line.
 3. **Lint**: ruff, ktlint/detekt, eslint. Report warnings and errors.
 4. **Tests**: run the full suite. Report passed/failed counts, plus coverage only if already configured.
