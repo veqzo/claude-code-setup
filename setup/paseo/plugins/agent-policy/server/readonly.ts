@@ -317,20 +317,34 @@ function diagnoseShellCommand(command: unknown): string | null {
   return null;
 }
 
+// Groups: 1 = --repo before the body, 2 = double-quoted body, 3 = single-quoted body, 4 = --repo after the body.
 const IMPLEMENTER_ISSUE_COMMENT_RE =
-  /^[ \t]*gh[ \t]+issue[ \t]+comment[ \t]+[0-9]+[ \t]+(?:(?:--body|-b)[ \t]+|--body=)(?:"([^"\r\n]+)"|'([^'\r\n]+)')[ \t]*$/;
+  /^[ \t]*gh[ \t]+issue[ \t]+comment[ \t]+[0-9]+(?:[ \t]+(?:--repo|-R)[ \t]+([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+))?[ \t]+(?:(?:--body|-b)[ \t]+|--body=)(?:"([^"\r\n]+)"|'([^'\r\n]+)')(?:[ \t]+(?:--repo|-R)[ \t]+([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+))?[ \t]*$/;
+const GITHUB_REMOTE_RE = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/;
+
+/** "owner/name" from a GitHub remote URL, or null for any other host or shape. */
+export function repoFromRemoteUrl(url: string): string | null {
+  const match = GITHUB_REMOTE_RE.exec(url.trim());
+  return match ? `${match[1]}/${match[2]}` : null;
+}
 const PRINTABLE_ASCII_RE = /^[\x20-\x7e]+$/;
 const DOUBLE_QUOTED_COMMENT_FORBIDDEN_RE = /["`$%\\]/;
 // cmd.exe ignores single quotes (% | & < > ^), and PowerShell 5.1 splits native args on inner ".
 const SINGLE_QUOTED_COMMENT_FORBIDDEN_RE = /['"%|&<>^]/;
 
-/** True only for `gh issue comment <N> (--body|-b) <quoted>` or `--body=<quoted>` with no chaining, pipes, redirects, or substitution. */
-function isImplementerIssueCommentCommand(command: unknown): boolean {
+/**
+ * True only for `gh issue comment <N> (--body|-b) <quoted>` or `--body=<quoted>` with no chaining, pipes,
+ * redirects, or substitution. One `--repo`/`-R owner/name` is allowed only when it names the workspace's repo.
+ */
+function isImplementerIssueCommentCommand(command: unknown, ownRepo: string | null): boolean {
   if (typeof command !== "string" || command.length > 4000) return false;
   const match = IMPLEMENTER_ISSUE_COMMENT_RE.exec(command);
   if (!match) return false;
-  const doubleBody = match[1];
-  const singleBody = match[2];
+  if (match[1] !== undefined && match[4] !== undefined) return false;
+  const repo = match[1] ?? match[4];
+  if (repo !== undefined && (ownRepo === null || repo.toLowerCase() !== ownRepo.toLowerCase())) return false;
+  const doubleBody = match[2];
+  const singleBody = match[3];
   const body = doubleBody ?? singleBody;
   if (body === undefined || !PRINTABLE_ASCII_RE.test(body)) return false;
   if (doubleBody !== undefined && DOUBLE_QUOTED_COMMENT_FORBIDDEN_RE.test(doubleBody)) return false;
@@ -674,12 +688,12 @@ export function readOnlyPermissionDecision(
  */
 export function implementerPermissionDecision(
   request: PermissionRequestLike,
-  context: { readonly workspaceDir?: string | null },
+  context: { readonly workspaceDir?: string | null; readonly repo?: string | null },
 ): PermissionDecision | null {
   if (request.kind !== "tool" || !isShellRequest(request)) return null;
   const cwd = requestCwd(request);
   if (cwd !== null && !isCwdInsideWorkspace(cwd, context.workspaceDir)) return null;
-  if (!isImplementerIssueCommentCommand(shellCommand(request))) return null;
+  if (!isImplementerIssueCommentCommand(shellCommand(request), context.repo ?? null)) return null;
   const decision = allowDecision(request);
   return decision.behavior === "allow" ? decision : null;
 }

@@ -387,7 +387,7 @@
     "typescript-lsp@claude-plugins-official": true,
     "chrome-devtools-mcp@claude-plugins-official": false,
     "rust-analyzer-lsp@claude-plugins-official": true,
-    "veqzo-setup@veqzo": true
+    "signalbox@veqzo": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
@@ -399,7 +399,7 @@
     "veqzo": {
       "source": {
         "source": "github",
-        "repo": "veqzo/claude-code-setup"
+        "repo": "veqzo/signalbox"
       }
     }
   },

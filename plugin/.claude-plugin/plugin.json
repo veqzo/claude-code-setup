@@ -1,11 +1,11 @@
 {
-  "name": "veqzo-setup",
+  "name": "signalbox",
   "description": "Skills, subagents, /verify, command guard and secret scan hooks, format on edit, and a band with sync status and auto mode blocks",
   "author": {
     "name": "veqzo"
   },
-  "homepage": "https://github.com/veqzo/claude-code-setup",
-  "repository": "https://github.com/veqzo/claude-code-setup",
+  "homepage": "https://github.com/veqzo/signalbox",
+  "repository": "https://github.com/veqzo/signalbox",
   "license": "MIT",
   "types": "./types/index.d.ts"
 }

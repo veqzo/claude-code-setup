@@ -64,8 +64,8 @@ function forProvider(text, provider) {
   return result.replace(/\n{3,}/g, '\n\n')
 }
 
-function sourceRules() {
-  const dir = path.join(SOURCE, 'rules')
+function sourceRules(source = SOURCE) {
+  const dir = path.join(source, 'rules')
   return list(dir).filter((name) => name.endsWith('.md')).map((name) => {
     const { metadata, body } = frontmatter(read(path.join(dir, name)))
     const block = /^paths:[ \t]*\n((?:[ \t]+- [^\n]+(?:\n|$))+)/m.exec(metadata)
@@ -75,8 +75,8 @@ function sourceRules() {
   })
 }
 
-function rulesTable(claude) {
-  const rows = sourceRules().map(({ name, globs }) => {
+function rulesTable(claude, source = SOURCE) {
+  const rows = sourceRules(source).map(({ name, globs }) => {
     const scope = globs ? globs.map((glob) => `\`${glob.replaceAll('|', '\\|')}\``).join(', ') : 'Every task'
     return `| ${scope} | \`${path.join(claude, 'rules', name).split(path.sep).join('/')}\` |`
   })
@@ -91,15 +91,15 @@ function rulesTable(claude) {
   ].join('\n')
 }
 
-function globalRules(provider, claude) {
-  const shared = forProvider(read(path.join(SOURCE, 'CLAUDE.md')), provider)
+function globalRules(provider, claude, source = SOURCE) {
+  const shared = forProvider(read(path.join(source, 'CLAUDE.md')), provider)
     .replace(/^- Stack detail lives in path-scoped rules.*\n/m, '')
     .trim()
   const extraFile = path.join(__dirname, `${provider}-extra.md`)
   const extra = fs.existsSync(extraFile) ? read(extraFile).trim() : ''
   // agy lists its topic rules natively (see agyRules), so its file puts the
   // implementer contract first and has no rules table.
-  const parts = provider === 'agy' ? [extra, shared] : [shared, rulesTable(claude), extra]
+  const parts = provider === 'agy' ? [extra, shared] : [shared, rulesTable(claude, source), extra]
   return [`<!-- ${MARKER} -->`, ...parts].filter(Boolean).join('\n\n') + '\n'
 }
 
@@ -128,9 +128,9 @@ function agyRule({ name, globs, body }) {
   return `---\n${header}\n---\n<!-- ${MARKER} -->\n\n${text}\n`
 }
 
-function agyRules() {
+function agyRules(source = SOURCE) {
   const rules = new Map()
-  for (const rule of sourceRules()) {
+  for (const rule of sourceRules(source)) {
     if (AGY_SKIPPED_RULES.has(rule.name)) continue
     const content = agyRule(rule)
     if (content) rules.set(rule.name, content)
@@ -201,8 +201,8 @@ function hooks(provider, claude) {
     : json({ [MARKER]: { enabled: true, ...generated } })
 }
 
-function codexAgents() {
-  const dir = path.join(SOURCE, 'agents')
+function codexAgents(source = SOURCE) {
+  const dir = path.join(source, 'agents')
   const agents = new Map()
   for (const file of list(dir).filter((name) => name.endsWith('.md'))) {
     const { metadata, body } = frontmatter(read(path.join(dir, file)))
@@ -281,8 +281,11 @@ function userOnly(skillDir) {
 }
 
 function planSync(home, only, warn = () => {}) {
-  const claude = path.join(home, '.claude')
-  const sourceSkills = path.join(SOURCE, 'skills')
+  const envSource = process.env.AGENT_SOURCE_DIR
+  const source = envSource ? path.resolve(envSource) : SOURCE
+  const claude = envSource ? source : path.join(home, '.claude')
+  const legacyClaude = path.join(home, '.claude')
+  const sourceSkills = path.join(source, 'skills')
   const claudeSkills = path.join(claude, 'skills')
   const skillNames = list(sourceSkills)
   const changes = []
@@ -301,12 +304,12 @@ function planSync(home, only, warn = () => {}) {
     for (const target of [
       path.join(codex, 'agents', 'entry'),
       path.join(home, '.agents', 'skills', 'entry'),
-      path.join(claude, 'AGENTS.md'),
+      path.join(legacyClaude, 'AGENTS.md'),
     ]) checkParents(home, target)
     checkLegacyHooks(path.join(codex, 'hooks.json'), 'codex')
-    file(path.join(codex, 'AGENTS.md'), globalRules('codex', claude))
+    file(path.join(codex, 'AGENTS.md'), globalRules('codex', claude, source))
     file(path.join(codex, 'hooks.json'), hooks('codex', claude))
-    const agents = codexAgents()
+    const agents = codexAgents(source)
     for (const [name, content] of agents) file(path.join(codex, 'agents', `${name}.toml`), content)
     for (const name of list(path.join(codex, 'agents')).filter((name) => name.endsWith('.toml'))) {
       if (agents.has(path.basename(name, '.toml'))) continue
@@ -335,7 +338,7 @@ function planSync(home, only, warn = () => {}) {
           (!stat(path.join(sourceSkills, name, 'SKILL.md')) || userOnly(path.join(sourceSkills, name)))) retire(target)
     }
 
-    const staleRules = path.join(claude, 'AGENTS.md')
+    const staleRules = path.join(legacyClaude, 'AGENTS.md')
     if (stat(staleRules)?.isFile() && read(staleRules).includes('~/.Codex/rules/')) retire(staleRules)
   }
 
@@ -344,8 +347,8 @@ function planSync(home, only, warn = () => {}) {
     const agyRulesDir = path.join(agy, 'rules')
     checkParents(home, path.join(agyRulesDir, 'entry'))
     checkLegacyHooks(path.join(agy, 'hooks.json'), 'agy')
-    const agents = globalRules('agy', claude)
-    const rules = agyRules()
+    const agents = globalRules('agy', claude, source)
+    const rules = agyRules(source)
     checkAgySizes([['AGENTS.md', agents], ...[...rules].map(([name, content]) => [`rules/${name}`, content])], warn)
     file(path.join(agy, 'AGENTS.md'), agents)
     for (const [name, content] of rules) file(path.join(agyRulesDir, name), content)

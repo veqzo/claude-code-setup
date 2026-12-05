@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type {
@@ -23,6 +24,7 @@ import { createNotifier, type Alert } from "./server/notify.ts";
 import {
   READ_ONLY_META,
   implementerPermissionDecision,
+  repoFromRemoteUrl,
   isShellRequest,
   parseCheckCommand,
   readOnlyPermissionDecision,
@@ -130,6 +132,15 @@ async function readWorkspaceShellContext(
   if (fromCwd) return { checkCommand: fromCwd, workspaceDir: wsDir ?? agent.cwd };
   if (!wsDir || wsDir === agent.cwd) return { checkCommand: null, workspaceDir: agent.cwd };
   return { checkCommand: await readPaseoJsonCheck(wsDir), workspaceDir: wsDir };
+}
+
+/** "owner/name" of the workspace's GitHub origin, or null when git fails or the remote is not GitHub. */
+function readWorkspaceRepo(dir: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile("git", ["-C", dir, "remote", "get-url", "origin"], { timeout: 3000, encoding: "utf8" }, (error, stdout) => {
+      resolve(error ? null : repoFromRemoteUrl(stdout));
+    });
+  });
 }
 
 async function checkWorkerBlock(
@@ -535,7 +546,7 @@ export default function contribute(
           workspaceId: agent.workspaceId,
           workspaceDir,
         })
-      : implementerPermissionDecision(request, { workspaceDir });
+      : implementerPermissionDecision(request, { workspaceDir, repo: await readWorkspaceRepo(workspaceDir) });
     if (!response) return;
     try {
       await paseo.agents.ref(agent.id).respondToPermission({ requestId: request.id, response });

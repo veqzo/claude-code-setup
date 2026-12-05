@@ -10,6 +10,7 @@ import type { ExecFn, Settings } from "./guard.ts";
 import {
   READ_ONLY_META,
   implementerPermissionDecision,
+  repoFromRemoteUrl,
   isReadOnlyCommand,
   parseCheckCommand,
   readOnlyPermissionDecision,
@@ -200,6 +201,39 @@ test("non-read-only agents get no decision for any request", () => {
     readOnlyPermissionDecision({ provider: "antigravity", kind: "plan", name: "ExitPlanMode" }, { readOnly: false }),
     null,
   );
+});
+
+test("implementer issue comments may name the workspace's own repo with --repo or -R", () => {
+  const ctx = { workspaceDir: path.resolve("repo"), repo: "Owner/Self" };
+  for (const command of [
+    'gh issue comment 47 --repo owner/self --body "Step 1 done (16/16 pass)."',
+    "gh issue comment 47 -R Owner/Self -b 'done'",
+    'gh issue comment 47 --body "done" --repo owner/self',
+  ]) {
+    assert.deepEqual(implementerPermissionDecision(agyRequest(command), ctx), {
+      behavior: "allow",
+      selectedActionId: "allow",
+    }, command);
+  }
+  for (const command of [
+    'gh issue comment 47 --repo owner/other --body "x"',
+    'gh issue comment 47 --repo owner/self.evil --body "x"',
+    'gh issue comment 47 --repo owner/self --body "x" --repo owner/self',
+    'gh issue comment 47 --repo=owner/self --body "x"',
+    'gh issue comment 47 --repo "owner/self" --body "x"',
+  ]) {
+    assert.equal(implementerPermissionDecision(agyRequest(command), ctx), null, command);
+  }
+  const noRepo = { workspaceDir: path.resolve("repo"), repo: null };
+  assert.equal(implementerPermissionDecision(agyRequest('gh issue comment 47 --repo owner/self --body "x"'), noRepo), null);
+});
+
+test("repoFromRemoteUrl reads owner/name from GitHub remote URLs only", () => {
+  assert.equal(repoFromRemoteUrl("https://github.com/acme/widgets"), "acme/widgets");
+  assert.equal(repoFromRemoteUrl("https://github.com/acme/widgets.git\n"), "acme/widgets");
+  assert.equal(repoFromRemoteUrl("git@github.com:acme/widgets.git"), "acme/widgets");
+  assert.equal(repoFromRemoteUrl("https://gitlab.com/acme/widgets"), null);
+  assert.equal(repoFromRemoteUrl(""), null);
 });
 
 test("implementer agents auto-allow single gh issue comment commands and leave other writes manual", () => {

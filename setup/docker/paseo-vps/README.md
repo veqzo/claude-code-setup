@@ -19,6 +19,16 @@ The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripg
 - Keep Docker sockets, host SSH credentials and Dokploy tokens outside the container. Disable deploy triggers for branches agents can write to. Apply production deployments through Dokploy yourself.
 - The config checkout uses the read token for pulls. The `DISABLED` push URL and pull-only hook mode prevent accidental pushes. GitHub token permissions enforce the write restriction.
 
+## Build arguments
+
+`INSTALL_CLAUDE` and `INSTALL_AGY` both default to `true`. Set one to `false` to skip installing the unused CLI and match your Paseo preset. With Dokploy, set them in the environment tab; `compose.yaml` passes them to the build. For a manual build:
+
+| Preset | `INSTALL_CLAUDE` | `INSTALL_AGY` | Build command |
+| --- | --- | --- | --- |
+| `both` (default) | `true` | `true` | `docker build -t paseo-vps:local docker/paseo-vps` |
+| `claude-only` | `true` | `false` | `docker build --build-arg INSTALL_AGY=false -t paseo-vps:local docker/paseo-vps` |
+| `agy-only` | `false` | `true` | `docker build --build-arg INSTALL_CLAUDE=false -t paseo-vps:local docker/paseo-vps` |
+
 ## First deployment
 
 1. Dokploy: create a compose service from this Git repo. Compose path: `docker/paseo-vps/compose.yaml`. Add no domain.

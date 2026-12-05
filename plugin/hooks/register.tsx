@@ -3,8 +3,8 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Denial, SyncStatus } from '../types'
 
-const sync = atom({ plugin: 'veqzo-setup', key: 'sync' } as const, null)
-const denials = atom({ plugin: 'veqzo-setup', key: 'denials' } as const, [])
+const sync = atom({ plugin: 'signalbox', key: 'sync' } as const, null)
+const denials = atom({ plugin: 'signalbox', key: 'denials' } as const, [])
 
 const BRANCH_LINE = /^## (\S+?)(?:\.\.\.\S+)?(?: \[(.*)\])?$/
 const LOG_LINE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (.*)$/

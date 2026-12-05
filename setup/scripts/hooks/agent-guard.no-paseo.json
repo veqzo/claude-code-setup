@@ -1,0 +1,11 @@
+{
+  "models": {
+    "Explore": "haiku",
+    "general-purpose": "sonnet",
+    "security-reviewer": "opus"
+  },
+  "pass": [
+    "web-fetch"
+  ],
+  "rule": "CLAUDE.md allows the Agent tool only for general-purpose (sonnet), Explore (haiku), security-reviewer (opus) and web-fetch."
+}

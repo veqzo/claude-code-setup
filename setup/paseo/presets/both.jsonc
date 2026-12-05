@@ -1,0 +1,3 @@
+// Default two-provider setup (Claude + Antigravity).
+// Merged over paseo/config.base.jsonc and before paseo/hosts/<host>.jsonc.
+{}

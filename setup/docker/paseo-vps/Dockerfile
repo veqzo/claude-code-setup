@@ -19,6 +19,8 @@ FROM ${UV_IMAGE} AS uv
 FROM ${PASEO_IMAGE}
 
 ARG TARGETARCH
+ARG INSTALL_CLAUDE=true
+ARG INSTALL_AGY=true
 ARG CLAUDE_CODE_VERSION=2.1.332
 ARG JDK_MAJOR=21
 ARG RTK_VERSION=1.3.0
@@ -107,26 +109,40 @@ RUN set -eux; \
     gitleaks version
 
 RUN set -eux; \
-    npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"; \
-    npm cache clean --force; \
-    claude --version
+    case "${INSTALL_CLAUDE}" in \
+      true|1) \
+        npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"; \
+        npm cache clean --force; \
+        claude --version ;; \
+      false|0) \
+        echo "Skipping Claude Code (INSTALL_CLAUDE=${INSTALL_CLAUDE})" ;; \
+      *) \
+        echo "Invalid INSTALL_CLAUDE=${INSTALL_CLAUDE} (expected true/false or 1/0)" >&2; exit 1 ;; \
+    esac
 
 # Antigravity CLI from the pinned release. The SHA-512 is committed in this
 # file, so a changed download stops the build.
 RUN set -eux; \
-    case "${TARGETARCH}" in \
-      amd64) dir=linux-x64; file=cli_linux_x64.tar.gz; sha="${AGY_SHA512_AMD64}" ;; \
-      arm64) dir=linux-arm; file=cli_linux_arm64.tar.gz; sha="${AGY_SHA512_ARM64}" ;; \
-      *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
-    esac; \
-    mkdir -p /tmp/agy /opt/agy/bin; \
-    curl -fsSL -o /tmp/agy/agy.tar.gz \
-      "https://storage.googleapis.com/antigravity-public/antigravity-cli/${AGY_RELEASE}/${dir}/${file}"; \
-    echo "${sha}  /tmp/agy/agy.tar.gz" | sha512sum -c -; \
-    tar -xzf /tmp/agy/agy.tar.gz -C /tmp/agy antigravity; \
-    install -m 0755 -o root -g root /tmp/agy/antigravity /opt/agy/bin/agy; \
-    rm -rf /tmp/agy; \
-    /opt/agy/bin/agy --version
+    case "${INSTALL_AGY}" in \
+      true|1) \
+        case "${TARGETARCH}" in \
+          amd64) dir=linux-x64; file=cli_linux_x64.tar.gz; sha="${AGY_SHA512_AMD64}" ;; \
+          arm64) dir=linux-arm; file=cli_linux_arm64.tar.gz; sha="${AGY_SHA512_ARM64}" ;; \
+          *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+        esac; \
+        mkdir -p /tmp/agy /opt/agy/bin; \
+        curl -fsSL -o /tmp/agy/agy.tar.gz \
+          "https://storage.googleapis.com/antigravity-public/antigravity-cli/${AGY_RELEASE}/${dir}/${file}"; \
+        echo "${sha}  /tmp/agy/agy.tar.gz" | sha512sum -c -; \
+        tar -xzf /tmp/agy/agy.tar.gz -C /tmp/agy antigravity; \
+        install -m 0755 -o root -g root /tmp/agy/antigravity /opt/agy/bin/agy; \
+        rm -rf /tmp/agy; \
+        /opt/agy/bin/agy --version ;; \
+      false|0) \
+        echo "Skipping Antigravity CLI (INSTALL_AGY=${INSTALL_AGY})" ;; \
+      *) \
+        echo "Invalid INSTALL_AGY=${INSTALL_AGY} (expected true/false or 1/0)" >&2; exit 1 ;; \
+    esac
 
 COPY --chmod=0755 bootstrap.sh /usr/local/bin/paseo-vps-bootstrap
 

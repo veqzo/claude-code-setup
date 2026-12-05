@@ -20,7 +20,7 @@ export type Denial = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'veqzo-setup': {
+    'signalbox': {
       sync: SyncStatus | null
       denials: Denial[]
     }

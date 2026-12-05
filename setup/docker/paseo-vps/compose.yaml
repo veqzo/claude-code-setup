@@ -13,6 +13,11 @@ services:
     # The Dockerfile pins the base images and agent CLI versions.
     build:
       context: .
+      # Match the Paseo preset: claude-only sets INSTALL_AGY=false,
+      # agy-only sets INSTALL_CLAUDE=false.
+      args:
+        INSTALL_CLAUDE: ${INSTALL_CLAUDE:-true}
+        INSTALL_AGY: ${INSTALL_AGY:-true}
     image: paseo-vps:local
     container_name: paseo
     restart: unless-stopped
