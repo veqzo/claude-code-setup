@@ -7,7 +7,7 @@ paths:
 
 # TypeScript, React, Tailwind, shadcn/ui
 
-Detect the project's package manager from the lockfile (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`) and use that one.
+Detect the project's package manager from the lockfile (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock` or the older `bun.lockb`) and use that one.
 
 ## TypeScript
 

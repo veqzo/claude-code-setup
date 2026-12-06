@@ -4,7 +4,7 @@ paths:
   - "**/pyproject.toml"
 ---
 
-# Python (FastAPI, Motor/PyMongo, discord.py)
+# Python (FastAPI, PyMongo, discord.py)
 
 Applies when Python files are touched. Detect the toolchain first (`uv.lock`, `poetry.lock`, `requirements*.txt`) and use what the project uses.
 
@@ -24,9 +24,9 @@ Applies when Python files are touched. Detect the toolchain first (`uv.lock`, `p
 - Raise `HTTPException` or domain exceptions mapped by exception handlers; return consistent error bodies; do not expose stack traces.
 - Authentication and authorization are dependencies, not per-endpoint copy-paste. Configure CORS with explicit origins.
 
-## Motor / PyMongo
+## PyMongo
 
-- Motor is async; if the project uses PyMongo's native async API, follow that instead of mixing both.
+- Use PyMongo's async API (`AsyncMongoClient`) in new code. Motor is deprecated. In a project that already uses Motor, keep it until the user asks for a migration. Do not mix both.
 - Convert `ObjectId` at the boundary (Pydantic `field_validator` / `PydanticObjectId` type); never return raw `ObjectId` or BSON types.
 - Project only needed fields, add indexes for every query pattern, use `create_index` at startup (idempotent), and use `update_one` with `$set`/`$inc` instead of read-modify-write.
 - Never build filters from raw user JSON. Whitelist fields and operators (NoSQL injection via `$ne`, `$where`, `$regex`). See the `mongodb` rule.

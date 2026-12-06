@@ -1,0 +1,28 @@
+{
+  "repo": "mattpocock/skills",
+  "commit": "58af1d77d729302e277e034758973e42561a63f8",
+  "clone": "~/Developer/matt-pocock-skills",
+  "license": "LICENSE",
+  "skills": [
+    { "name": "codebase-design", "path": "skills/engineering/codebase-design", "patch": "_patches/codebase-design.patch" },
+    { "name": "diagnosing-bugs", "path": "skills/engineering/diagnosing-bugs" },
+    { "name": "domain-modeling", "path": "skills/engineering/domain-modeling" },
+    { "name": "grill-with-docs", "path": "skills/engineering/grill-with-docs" },
+    { "name": "grilling", "path": "skills/productivity/grilling" },
+    { "name": "handoff", "path": "skills/productivity/handoff" },
+    { "name": "implement", "path": "skills/engineering/implement", "patch": "_patches/implement.patch" },
+    { "name": "implement-spec", "path": "skills/engineering/implement-spec", "patch": "_patches/implement-spec.patch" },
+    { "name": "improve-codebase-architecture", "path": "skills/engineering/improve-codebase-architecture" },
+    { "name": "pr", "path": "skills/engineering/pr" },
+    { "name": "prototype", "path": "skills/engineering/prototype" },
+    { "name": "research", "path": "skills/engineering/research" },
+    { "name": "retro", "path": "skills/engineering/retro" },
+    { "name": "review", "path": "skills/engineering/code-review", "patch": "_patches/review.patch" },
+    { "name": "setup-matt-pocock-skills", "path": "skills/engineering/setup-matt-pocock-skills", "patch": "_patches/setup-matt-pocock-skills.patch" },
+    { "name": "tdd", "path": "skills/engineering/tdd" },
+    { "name": "to-spec", "path": "skills/engineering/to-spec" },
+    { "name": "to-tickets", "path": "skills/engineering/to-tickets" },
+    { "name": "triage", "path": "skills/engineering/triage" },
+    { "name": "writing-for-agents", "path": "skills/productivity/writing-for-agents" }
+  ]
+}

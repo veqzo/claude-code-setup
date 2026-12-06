@@ -1,0 +1,37 @@
+// Antigravity-only setup: maps every Paseo profile to Antigravity (agy),
+// disables Claude, and keeps agent-policy caps with provider fallback off.
+// Merged over paseo/config.base.jsonc and before paseo/hosts/<host>.jsonc.
+{
+  "daemon": {
+    "agentProfiles": [
+      {
+        "id": "planner",
+        "provider": "antigravity",
+        "model": "gemini-pro-orchestrator-neon",
+        "thinkingOptionId": null
+      },
+      {
+        "id": "implementer-claude",
+        "provider": "antigravity",
+        "model": "gemini-4-hydrogen",
+        "modeId": "auto"
+      },
+      {
+        "id": "reviewer-claude",
+        "provider": "antigravity",
+        "model": "gemini-4-neon"
+      }
+    ]
+  },
+
+  "agents": {
+    "providers": {
+      "claude": { "enabled": false }
+    },
+    "metadataGeneration": {
+      "providers": [
+        { "provider": "antigravity", "model": "gemini-4-hydrogen" }
+      ]
+    }
+  }
+}

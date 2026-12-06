@@ -4,11 +4,10 @@
 // Applies this config repo on the current machine in one run:
 //   1. fast-forwards ~/.claude (only on the sync branch, never pushes)
 //   2. runs scripts/agents/sync-agents.js (agy and Codex rules, hooks, skills)
-//   3. prepares ~/.agy-homes/b with scripts/setup/agy-homes.js (separate HOME for agy account B)
-//   4. rebuilds ~/.paseo/config.json with scripts/paseo/build-config.js when it is stale
+//   3. rebuilds ~/.paseo/config.json with scripts/paseo/build-config.js when it is stale
 //
 // Usage:
-//   node ~/.claude/scripts/setup/apply.js --host windows-pc [--dry-run]
+//   node ~/.claude/scripts/setup/apply.js --host windows-pc [--preset both|claude-only|agy-only] [--dry-run]
 //
 // Without --host the Paseo step is skipped (for machines without a Paseo host).
 // The script never stops Paseo itself: the app can host running agent sessions.
@@ -22,7 +21,6 @@ const { parseArgs } = require('node:util')
 
 const ROOT = path.resolve(__dirname, '../..')
 const SYNC = path.join(ROOT, 'scripts', 'agents', 'sync-agents.js')
-const AGY_HOMES = path.join(ROOT, 'scripts', 'setup', 'agy-homes.js')
 const BUILD = path.join(ROOT, 'scripts', 'paseo', 'build-config.js')
 const QUIT_TRIES = 3
 
@@ -108,22 +106,16 @@ async function apply(options, deps) {
   else if (options.dryRun) step('agents', 'preview')
   else step('agents', /up to date/i.test(synced.stdout) ? 'ok' : 'changed')
 
-  // 3. Secondary agy account homes
-  const homes = deps.node(AGY_HOMES, options.dryRun ? ['--dry-run'] : [])
-  output(homes)
-  if (homes.status !== 0) step('agy-homes', 'failed', 'agy-homes.js failed')
-  else if (options.dryRun) step('agy-homes', 'preview')
-  else step('agy-homes', homes.stdout.includes('created') ? 'changed' : 'ok')
-
-  // 4. Paseo config
+  // 3. Paseo config
   if (!options.host) {
     step('paseo', 'skipped', 'no --host given')
   } else {
-    const checked = deps.node(BUILD, ['--host', options.host, '--check'])
+    const presetArgs = options.preset ? ['--preset', options.preset] : []
+    const checked = deps.node(BUILD, ['--host', options.host, ...presetArgs, '--check'])
     output(checked)
     if (checked.status === 0) {
       step('paseo', 'ok', 'config is up to date')
-    } else if (!checked.stdout.includes('Changed keys')) {
+    } else if (!checked.stdout.includes('Changed keys') && !checked.stdout.includes('Changed agent-policy keys')) {
       step('paseo', 'failed', 'build-config.js --check failed')
     } else if (options.dryRun) {
       step('paseo', 'preview', 'config is stale, nothing written')
@@ -137,7 +129,7 @@ async function apply(options, deps) {
       if (up) {
         step('paseo', 'failed', 'the daemon is still running, nothing written')
       } else {
-        const written = deps.node(BUILD, ['--host', options.host])
+        const written = deps.node(BUILD, ['--host', options.host, ...presetArgs])
         output(written)
         if (written.status !== 0) step('paseo', 'failed', 'build-config.js failed')
         else step('paseo', 'changed', 'start the Paseo app again to load the new config')
@@ -155,11 +147,13 @@ async function main(argv = process.argv.slice(2)) {
     args: argv,
     options: {
       host: { type: 'string' },
+      preset: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
     },
   })
   const options = {
     host: values.host,
+    preset: values.preset,
     dryRun: values['dry-run'],
     branch: process.env.CLAUDE_CONFIG_BRANCH || 'master',
     pullOnly: process.env.CLAUDE_CONFIG_PULL_ONLY === 'true',
@@ -175,4 +169,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { apply, SYNC, AGY_HOMES, BUILD }
+module.exports = { apply, SYNC, BUILD }

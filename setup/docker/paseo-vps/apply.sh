@@ -9,8 +9,7 @@
 #
 # 1. Fast-forwards ~/.claude in the container (pull only, pushes are disabled).
 # 2. Installs the shared Antigravity rules, hooks and skills.
-# 3. Creates ~/.agy-homes/b for secondary agy accounts.
-# 4. If ~/.paseo/config.json is stale: stops the container, writes the config
+# 3. If ~/.paseo/config.json is stale: stops the container, writes the config
 #    from a one-off container without network, and starts the container again.
 set -euo pipefail
 
@@ -46,19 +45,26 @@ fi
 
 echo "[pull] $cfg"
 in_container git -C "$cfg" pull --ff-only --autostash
-echo "[agents] Antigravity rules, hooks and skills"
-in_container node "$cfg/scripts/agents/sync-agents.js" --only agy
-echo "[agy-homes] separate HOME for agy account B"
-in_container node "$cfg/scripts/setup/agy-homes.js"
+# The one-off write container below does not get the container environment,
+# so read the preset here and use it for both agent sync and Paseo config.
+preset="$(in_container printenv PASEO_CONFIG_PRESET || true)"
+preset="${preset:-both}"
 
-echo "[paseo] checking the config"
-if check="$(in_container node "$cfg/scripts/paseo/build-config.js" --host vps --check 2>&1)"; then
+if [[ "$preset" == "claude-only" ]]; then
+  echo "[agents] skipped Antigravity sync (preset claude-only)"
+else
+  echo "[agents] Antigravity rules, hooks and skills"
+  in_container node "$cfg/scripts/agents/sync-agents.js" --only agy
+fi
+
+echo "[paseo] checking the config (preset $preset)"
+if check="$(in_container node "$cfg/scripts/paseo/build-config.js" --host vps --preset "$preset" --check 2>&1)"; then
   echo "$check"
   echo "Done. The Paseo config is up to date."
   exit 0
 fi
 echo "$check"
-if [[ "$check" != *"Changed keys"* ]]; then
+if [[ "$check" != *"Changed keys"* && "$check" != *"Changed agent-policy keys"* ]]; then
   echo "build-config.js --check failed. Nothing written." >&2
   exit 1
 fi
@@ -76,7 +82,7 @@ docker stop "$container" >/dev/null
 # Start the container again even when the write fails.
 trap 'docker start "$container" >/dev/null || echo "Start failed. Run: docker start $container" >&2' EXIT
 docker run --rm --network none --user paseo --entrypoint node --volumes-from "$container" "$image" \
-  "$cfg/scripts/paseo/build-config.js" --host vps
+  "$cfg/scripts/paseo/build-config.js" --host vps --preset "$preset"
 trap - EXIT
 docker start "$container" >/dev/null
 

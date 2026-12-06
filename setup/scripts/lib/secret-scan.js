@@ -22,7 +22,7 @@ const GENERIC = /\b(?:password|passwd|secret|token|api[_-]?key|private[_-]?key)\
 const PLACEHOLDER = /example|changeme|change-me|your[_-]|xxxx|<[^>]+>|\$\{|\{\{|dummy|placeholder|process\.env|os\.environ|getenv/i
 
 const FORBIDDEN_FILE = [
-  { name: 'real .env file', re: /(?:^|[\\/])\.env(?:\.(?!example$|sample$|template$)[^\\/]+)?$/ },
+  { name: 'real .env file', re: /(?:^|[\\/])\.env(?:(?:\.(?!example$|sample$|template$)|[_-])[^\\/]+)?$/i },
   { name: 'key or certificate file', re: /\.(?:pem|key|p12|pfx)$/i },
   { name: 'SSH private key', re: /(?:^|[\\/])id_(?:rsa|ed25519|ecdsa)$/ },
 ]
@@ -49,30 +49,122 @@ function forbiddenFileFinding(file) {
   return hit ? [{ file, line: 0, name: hit.name }] : []
 }
 
-/** Parse `git diff -U0` output into added lines per file and scan them. */
-function scanDiff(diff) {
-  const findings = []
-  let file = ''
-  let lineNo = 0
-  let added = []
-  const flush = () => {
-    if (file) findings.push(...scanLines(file, added))
-    added = []
-  }
-  for (const raw of diff.split('\n')) {
-    if (raw.startsWith('+++ ')) {
-      flush()
-      file = raw.slice(4).replace(/^b\//, '').trim()
-    } else if (raw.startsWith('@@')) {
-      const m = /\+(\d+)/.exec(raw)
-      lineNo = m ? Number(m[1]) : 0
-    } else if (raw.startsWith('+') && !raw.startsWith('+++')) {
-      added.push({ no: lineNo, text: raw.slice(1) })
-      lineNo += 1
-    }
-  }
-  flush()
-  return findings
+function parseDiffGitTarget(line) {
+  const quoted = /^diff --git "a\/(.+?)" "b\/(.+?)"$/.exec(line)
+  if (quoted) return quoted[2]
+  const plain = /^diff --git a\/(.+?) b\/(.+)$/.exec(line)
+  return plain ? plain[2] : ''
 }
 
-module.exports = { scanDiff, scanLines, forbiddenFileFinding, ALLOW_MARKER }
+function unquotePath(rawPath) {
+  const trimmed = rawPath.trim()
+  return trimmed.startsWith('"') && trimmed.endsWith('"') ? trimmed.slice(1, -1) : trimmed
+}
+
+/**
+ * Stateful unified-diff scanner shared by `scanDiff` and `secret-scan-log`.
+ * Tracks hunk line counts so content lines like `+++ b/...` are never read as headers.
+ */
+function createDiffScanner({ checkForbiddenFiles = false } = {}) {
+  const findings = []
+  let commit = ''
+  let file = ''
+  let deleted = false
+  let lineNo = 0
+  let oldRem = 0
+  let newRem = 0
+  let inHunk = false
+  let added = []
+
+  const emit = (list) => {
+    for (const finding of list) {
+      findings.push(commit ? { commit, ...finding } : finding)
+    }
+  }
+
+  const flush = () => {
+    if (file && !deleted) {
+      if (checkForbiddenFiles) emit(forbiddenFileFinding(file))
+      if (added.length > 0) emit(scanLines(file, added))
+    }
+    added = []
+  }
+
+  const resetFile = (nextFile = '') => {
+    flush()
+    file = nextFile
+    deleted = false
+    inHunk = false
+    oldRem = 0
+    newRem = 0
+  }
+
+  const setCommit = (nextCommit) => {
+    resetFile('')
+    commit = nextCommit
+  }
+
+  const feedLine = (rawLine) => {
+    const raw = rawLine.replace(/\r$/, '')
+    if (inHunk) {
+      if (raw.startsWith(' ')) {
+        oldRem -= 1
+        newRem -= 1
+        lineNo += 1
+        if (oldRem <= 0 && newRem <= 0) inHunk = false
+        return
+      }
+      if (raw.startsWith('-')) {
+        oldRem -= 1
+        if (oldRem <= 0 && newRem <= 0) inHunk = false
+        return
+      }
+      if (raw.startsWith('+')) {
+        newRem -= 1
+        added.push({ no: lineNo, text: raw.slice(1) })
+        lineNo += 1
+        if (oldRem <= 0 && newRem <= 0) inHunk = false
+        return
+      }
+      if (raw.startsWith('\\')) return
+      inHunk = false
+    }
+
+    if (raw.startsWith('diff --git ')) {
+      resetFile(parseDiffGitTarget(raw))
+    } else if (raw.startsWith('deleted file mode ')) {
+      deleted = true
+    } else if (raw.startsWith('rename to ')) {
+      file = unquotePath(raw.slice('rename to '.length))
+    } else if (raw === '+++ /dev/null') {
+      deleted = true
+    } else if (raw.startsWith('+++ ')) {
+      const next = unquotePath(raw.slice(4)).replace(/^b\//, '')
+      if (next !== file) resetFile(next)
+    } else if (raw.startsWith('@@')) {
+      const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw)
+      if (m) {
+        oldRem = m[2] === undefined ? 1 : Number(m[2])
+        lineNo = Number(m[3])
+        newRem = m[4] === undefined ? 1 : Number(m[4])
+        inHunk = oldRem > 0 || newRem > 0
+      }
+    }
+  }
+
+  const finish = () => {
+    flush()
+    return findings
+  }
+
+  return { setCommit, feedLine, finish }
+}
+
+/** Parse `git diff -U0` output into added lines per file and scan them. */
+function scanDiff(diff) {
+  const scanner = createDiffScanner({ checkForbiddenFiles: false })
+  for (const raw of diff.split('\n')) scanner.feedLine(raw)
+  return scanner.finish()
+}
+
+module.exports = { scanDiff, scanLines, forbiddenFileFinding, createDiffScanner, ALLOW_MARKER }

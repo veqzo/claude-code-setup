@@ -3,14 +3,16 @@
 // This file is JSONC (comments and trailing commas are allowed). The daemon
 // itself reads plain JSON only, so never copy this file to ~/.paseo/config.json.
 // Build the real file with:
-//   node ~/.claude/scripts/paseo/build-config.js --host <windows-pc|vps>
-// The build merges this file, then paseo/hosts/<host>.jsonc, then the keys the
-// daemon owns (auth hash, pluginsEnabled, installed plugins), and validates the
-// result against paseo/schema/paseo.config.v1.json.
+//   node ~/.claude/scripts/paseo/build-config.js --host <windows-pc|macbook|vps> [--preset <both|claude-only|agy-only>]
+// The build merges this file, then paseo/presets/<preset>.jsonc, then
+// paseo/hosts/<host>.jsonc, then the keys the daemon owns (auth hash,
+// pluginsEnabled, installed plugins), and validates the result against
+// paseo/schema/paseo.config.v1.json.
 //
 // Merge rules (see scripts/paseo/build-config.js):
 // - Objects merge key by key. A later file wins.
-// - Arrays replace the earlier value. This repo owns daemon.agentProfiles.
+// - Arrays replace the earlier value, except daemon.agentProfiles, which merges
+//   profile overrides by id across presets and host files.
 // - null deletes the key from the result (used to drop old providers).
 // - Strings may use ${HOME} and ${CLAUDE_DIR} (the root of this repo). No other
 //   variables are expanded, so no secret can leak in from the environment.
@@ -28,7 +30,7 @@
     // Claude Code sessions on this host.
     "mcp": { "enabled": true, "injectIntoAgents": true },
 
-    // Usage meters in the sidebar. The quota-guard plugin also reads them.
+    // Usage meters in the sidebar. The agent-policy plugin also reads them.
     "usage": { "enabled": true },
 
     // Relay: end-to-end encrypted (Noise NK). The relay server only forwards
@@ -37,13 +39,13 @@
     "relay": { "enabled": true, "requireProtectedSecurity": true },
 
     // Allow local work in the worktree. GitHub writes need the user's approval.
-    "appendSystemPrompt": "Work only inside your own worktree. Run local checks and commit on your branch. Ask for user approval before pushing or writing to GitHub. Leave production deployments to the user.",
+    "appendSystemPrompt": "Work only inside your own worktree. Run local checks and commit on your branch. Ask for user approval before pushing or writing PRs on GitHub. Issue writes need no approval. Leave production deployments to the user. Never commit on master or main. When the user or a tool denies an action, do not try it again in another form; stop and ask. When the brief names a ticket (#<n>), post one progress comment on it per step and read its comments before you continue it.",
 
     // Profiles are named bundles that humans and agents pick by name.
-    // Roles: Claude plans, Gemini (Antigravity) implements and reviews.
+    // Roles: Claude plans, Antigravity CLI (agy) implements and reviews.
     // reviewer-claude is for security, data and release diffs.
-    // The provider "antigravity" uses the active Google account. The
-    // quota-guard plugin sets that account and switches to Claude when the
+    // The provider "antigravity" uses the host's single Google account. The
+    // agent-policy plugin enforces Gemini models and switches to Claude when the
     // account is over its cap.
     "agentProfiles": [
       {
@@ -65,7 +67,8 @@
         // "auto": edits and safe commands run without asking; agy asks before
         // irreversible actions. Use only in a worktree.
         "modeId": "auto",
-        "thinkingOptionId": "high",
+        "thinkingOptionId": "medium",
+        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
         "notes": "Implements a brief with tests and commits in its worktree. Pushes its branch and opens a PR with user approval."
       },
       {
@@ -73,10 +76,51 @@
         "name": "implementer-fast",
         "icon": "wrench",
         "provider": "antigravity",
-        "model": "gemini-3.8-flash",
+        "model": "gemini-4-hydrogen",
         "modeId": "auto",
-        "thinkingOptionId": "medium",
+        "thinkingOptionId": "low",
+        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
         "notes": "Small, well-defined tasks (one or two files, clear test). Same rules as implementer."
+      },
+      {
+        // Orchestrator: Neon plans, Hydrogen executes. The planner is part of
+        // the model ID; agent-policy allows only the Neon variant. The model has
+        // no thinking options. Neon costs about 2x Hydrogen per token.
+        "id": "implementer-hard",
+        "name": "implementer-hard",
+        "icon": "layers",
+        "provider": "antigravity",
+        "model": "gemini-pro-orchestrator-neon",
+        "modeId": "auto",
+        "systemPrompt": "You are a worker. Implement the ticket in the brief. Start no other agents.",
+        "notes": "Large or cross-cutting tasks. Same rules as implementer."
+      },
+      {
+        // Orchestrator for the agy-only case (Claude quota full). It runs the
+        // main-session role: grill, spec, tickets, implement-spec, review. It may
+        // start Paseo agents. "default" mode asks before each risky action.
+        "id": "orchestrator",
+        "name": "orchestrator",
+        "icon": "network",
+        "provider": "antigravity",
+        "model": "gemini-pro-orchestrator-neon",
+        "modeId": "default",
+        "notes": "Main-session role when Claude is over its quota. Plans, writes tickets, starts workers and reviews. Same GitHub approval rules."
+      },
+      {
+        // Read-only explorer for broad searches. Runs in "auto" mode inside its
+        // own Paseo worktree from the target branch so parent gets no permission
+        // notifications; archive the workspace after reading the result.
+        // Keeps the "Read-only review." prefix.
+        "id": "explorer",
+        "name": "explorer",
+        "icon": "search",
+        "provider": "antigravity",
+        "model": "gemini-4-hydrogen",
+        "modeId": "auto",
+        "thinkingOptionId": "low",
+        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
+        "notes": "Broad search and exploration of a repo or upstream source. Read-only in its own worktree; archive the workspace after reading."
       },
       {
         "id": "implementer-claude",
@@ -86,52 +130,63 @@
         "model": "claude-sonnet-5-5",
         "modeId": "acceptEdits",
         "thinkingOptionId": "medium",
-        "notes": "Manual fallback when both Google accounts are over their caps. Same rules as implementer."
+        "notes": "Manual fallback when the Google account is over its cap. Same rules as implementer."
       },
       {
-        // Default reviewer. Gemini saves Claude quota. "plan" is read-only.
+        // Default reviewer. Antigravity (agy) saves Claude quota. Runs in "auto"
+        // mode inside its own Paseo worktree from the branch it reads so the
+        // parent gets no permission notifications; archive the workspace after
+        // reading. Keeps the "Read-only review." prefix.
         "id": "reviewer",
         "name": "reviewer",
         "icon": "eye",
         "provider": "antigravity",
-        "model": "gemini-4-hydrogen",
-        "modeId": "plan",
-        "thinkingOptionId": "high",
-        "notes": "Independent review of a diff: correctness, missing tests, unnecessary complexity. Read-only."
+        "model": "gemini-4-neon",
+        "modeId": "auto",
+        "thinkingOptionId": "medium",
+        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
+        "notes": "Independent review of a diff: correctness, missing tests, unnecessary complexity. Read-only in its own worktree; archive after reading."
       },
       {
         // For important diffs (security, data, releases) or a second opinion.
+        // Runs in "auto" mode inside its own Paseo worktree; archive after
+        // reading. Keeps the "Read-only review." prefix.
         "id": "reviewer-claude",
         "name": "reviewer-claude",
         "icon": "shield",
         "provider": "claude",
         "model": "claude-sonnet-5-5",
-        "modeId": "plan",
+        "modeId": "auto",
         "thinkingOptionId": "medium",
-        "notes": "Independent review of important diffs. Same checks as reviewer. Read-only."
+        "systemPrompt": "Read-only review. Do not edit, create or delete files. Do not commit, push or change branches. You may read files (cat, type, Get-Content, head, tail), list and search (ls, rg, grep, Select-String, wc) and run read-only git and gh commands. Other commands are denied. Answer with file:line references. Start no other agents.",
+        "notes": "Independent review of important diffs. Same checks as reviewer. Read-only in its own worktree; archive after reading."
       }
     ]
   },
 
   "agents": {
     "providers": {
-      // One Antigravity provider for both Google accounts. The app data
-      // directory holds the sign-in and conversations. This default is
-      // account A, so agents still work without the quota-guard plugin.
-      // Force file storage so both account directories keep separate sign-ins.
-      // SSH_CONNECTION selects the remote OAuth flow for interactive logins.
+      // Both main providers are on here. The one-provider presets turn one off.
+      // The explicit true resets a provider that an earlier preset turned off.
+      "claude": { "enabled": true },
+
+      // One Antigravity provider for the host's single Google account. The user's
+      // home directory holds the sign-in and conversations. Force file storage
+      // so tokens do not depend on a desktop keyring.
       "antigravity": {
+        "enabled": true,
         "env": {
           "ANTIGRAVITY_HOME": null,
           "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1",
-          "SSH_CONNECTION": "paseo"
+          "RTK_SUPPRESS_HOOK_WARNING": "1",
+          "SSH_CONNECTION": null
         }
       },
 
       // Codex: temporary (free ChatGPT Plus month). The trial ends on
       // 2026-12-12. Then set enabled to false, drop the Codex part of
       // scripts/agents/sync-agents.js and delete scripts/agents/codex-extra.md.
-      "codex": { "enabled": true },
+      "codex": { "enabled": true, "env": { "RTK_SUPPRESS_HOOK_WARNING": "1" } },
 
       // Providers that are not part of this setup.
       "copilot": { "enabled": false },
@@ -143,11 +198,11 @@
       "omp-worker": null
     },
 
-    // Titles, branch names and commit messages: use Gemini Flash first so this
+    // Titles, branch names and commit messages: use Antigravity (Gemini) first so this
     // small work does not use Claude quota.
     "metadataGeneration": {
       "providers": [
-        { "provider": "antigravity", "model": "gemini-3.8-flash" },
+        { "provider": "antigravity", "model": "gemini-4-hydrogen" },
         { "provider": "claude", "model": "claude-haiku-5-5" }
       ]
     }
@@ -157,9 +212,10 @@
   // "pluginsEnabled" yourself (Desktop: Settings > Plugins). The build never
   // changes that switch.
   "plugins": {
-    "quota-guard": {
+    "quota-guard": null,
+    "agent-policy": {
       "source": "directory",
-      "path": "${CLAUDE_DIR}/paseo/plugins/quota-guard"
+      "path": "${CLAUDE_DIR}/paseo/plugins/agent-policy"
     }
   },
 

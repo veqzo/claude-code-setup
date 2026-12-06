@@ -4,10 +4,10 @@
   "owner": {
     "name": "veqzo"
   },
-  "description": "The Claude Code setup veqzo uses every day: skills, subagents, guard hooks and a sync status band",
+  "description": "signalbox: multi-agent orchestration for Claude Code and the Antigravity CLI with Paseo, Matt Pocock skills and guard hooks",
   "plugins": [
     {
-      "name": "veqzo-setup",
+      "name": "signalbox",
       "description": "Skills, subagents, /verify, command guard and secret scan hooks, format on edit, and a band with sync status and auto mode blocks",
       "source": "./plugin",
       "category": "productivity"

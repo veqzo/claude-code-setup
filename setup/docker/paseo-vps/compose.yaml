@@ -13,6 +13,11 @@ services:
     # The Dockerfile pins the base images and agent CLI versions.
     build:
       context: .
+      # Match the Paseo preset: claude-only sets INSTALL_AGY=false,
+      # agy-only sets INSTALL_CLAUDE=false.
+      args:
+        INSTALL_CLAUDE: ${INSTALL_CLAUDE:-true}
+        INSTALL_AGY: ${INSTALL_AGY:-true}
     image: paseo-vps:local
     container_name: paseo
     restart: unless-stopped
@@ -29,6 +34,9 @@ services:
       CLAUDE_CONFIG_READ_TOKEN: ${CLAUDE_CONFIG_READ_TOKEN:-}
       CLAUDE_CONFIG_BRANCH: ${CLAUDE_CONFIG_BRANCH:-master}
       CLAUDE_CONFIG_PULL_ONLY: "true"
+      # Paseo preset for build-config.js: both, claude-only or agy-only.
+      # apply.sh reads it from the running container.
+      PASEO_CONFIG_PRESET: ${PASEO_CONFIG_PRESET:-both}
       NTFY_URL: ${NTFY_URL:-}
       NTFY_TOKEN: ${NTFY_TOKEN:-}
       AGY_COMMAND: ${AGY_COMMAND:-agy}

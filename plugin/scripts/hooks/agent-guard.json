@@ -1,0 +1,7 @@
+{
+  "models": {
+    "Explore": "haiku",
+    "security-reviewer": "opus"
+  },
+  "pass": ["web-fetch"]
+}

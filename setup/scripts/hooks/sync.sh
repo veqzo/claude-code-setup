@@ -9,7 +9,7 @@
 set -u
 export GIT_TERMINAL_PROMPT=0
 
-DIR="$HOME/.claude"
+DIR="${AGENT_SOURCE_DIR:-$HOME/.claude}"
 REPO="${CLAUDE_CONFIG_REPO:-}"
 BRANCH="${CLAUDE_CONFIG_BRANCH:-master}"
 LOG="$DIR/sync-hook.log"

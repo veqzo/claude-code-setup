@@ -1,0 +1,8 @@
+{
+  "id": "agent-policy",
+  "name": "Agent policy",
+  "description": "Enforces Gemini models on Antigravity (agy) agents, falls back between Antigravity and Claude at a usage cap, and sends limit alerts.",
+  "requirements": {
+    "paseo": ">=0.17.5"
+  }
+}

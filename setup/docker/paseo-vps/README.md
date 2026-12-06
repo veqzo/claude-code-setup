@@ -1,10 +1,10 @@
 # Paseo VPS container (host #2)
 
-The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripgrep and build-essential. Dokploy deploys it as a compose service. Clients reach it only through the end-to-end encrypted Paseo relay.
+The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripgrep, RTK OSS, gitleaks and build-essential. Dokploy deploys it as a compose service. Clients reach it only through the end-to-end encrypted Paseo relay.
 
 | File | Content |
 | --- | --- |
-| `Dockerfile` | Child image of Paseo 0.17.5 with base image digests and agent CLI versions pinned |
+| `Dockerfile` | Child image of Paseo 0.18.2 with base image digests and agent CLI versions pinned |
 | `compose.yaml` | Service `paseo`: no ports, loopback listener, dropped capabilities, named volumes |
 | `.env.example` | Variables for the Dokploy environment tab (source: OpenBao) |
 | `bootstrap.sh` | `paseo-vps-bootstrap` in the image: gh for git, `~/.claude` checkout, config preview |
@@ -18,6 +18,18 @@ The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripg
 - Claude Code can push a project branch or write to its PR or issue after the user approves the action in the session. Give the project token the corresponding permissions. The user performs actions that trigger a production deployment.
 - Keep Docker sockets, host SSH credentials and Dokploy tokens outside the container. Disable deploy triggers for branches agents can write to. Apply production deployments through Dokploy yourself.
 - The config checkout uses the read token for pulls. The `DISABLED` push URL and pull-only hook mode prevent accidental pushes. GitHub token permissions enforce the write restriction.
+
+## Build arguments
+
+Set `PASEO_CONFIG_PRESET` (`both`, `claude-only` or `agy-only`, default `both`) in the environment tab. `compose.yaml` passes it into the container, and `apply.sh` reads it from there for the check and the write.
+
+`INSTALL_CLAUDE` and `INSTALL_AGY` both default to `true`. Set one to `false` to skip installing the unused CLI and match your Paseo preset. With Dokploy, set them in the environment tab; `compose.yaml` passes them to the build. For a manual build:
+
+| Preset | `INSTALL_CLAUDE` | `INSTALL_AGY` | Build command |
+| --- | --- | --- | --- |
+| `both` (default) | `true` | `true` | `docker build -t paseo-vps:local docker/paseo-vps` |
+| `claude-only` | `true` | `false` | `docker build --build-arg INSTALL_AGY=false -t paseo-vps:local docker/paseo-vps` |
+| `agy-only` | `false` | `true` | `docker build --build-arg INSTALL_CLAUDE=false -t paseo-vps:local docker/paseo-vps` |
 
 ## First deployment
 
@@ -33,25 +45,17 @@ The official Paseo image plus Claude Code, agy, gh, Temurin JDK 21, uv, jq, ripg
    ```
    docker stop paseo
    docker run --rm --network none --user paseo --entrypoint node --volumes-from paseo paseo-vps:local \
-     /home/paseo/.claude/scripts/paseo/build-config.js --host vps
+     /home/paseo/.claude/scripts/paseo/build-config.js --host vps --preset "${PASEO_CONFIG_PRESET:-both}"
    docker start paseo
    ```
 6. Sign in (each command prints a URL; open it on any device and paste the code back):
    ```
    docker exec -it --user paseo paseo claude
-   docker exec -it --user paseo -e SSH_CONNECTION=paseo -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
+   docker exec -it --user paseo -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
    ```
-   Use `/login` in Claude Code. In agy, sign in with Google account A and quit without sending a prompt. `SSH_CONNECTION` selects the remote sign-in flow. `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` stores the sign-in as the file `antigravity-oauth-token` in `<HOME>/.gemini/antigravity-cli`. Paseo uses the same variables.
-
-   Then sign in Google account B. agy ignores `ANTIGRAVITY_APP_DATA_DIR`, so account B has its own HOME: `/home/paseo/.agy-homes/b`. `apply.sh` creates it. To create it now, run the first command. The sign-in page uses the Google account that is active in your browser. Open the URL in a private browser window and sign in there with account B:
-   ```
-   docker exec --user paseo paseo node /home/paseo/.claude/scripts/setup/agy-homes.js
-   docker exec -it --user paseo -e HOME=/home/paseo/.agy-homes/b -e SSH_CONNECTION=paseo \
-     -e AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 paseo agy
-   ```
-   Check: start agy once with each HOME. The banner shows the email of the account. A and B must show different emails. If B shows account A, remove `/home/paseo/.agy-homes/b/.gemini/antigravity-cli/antigravity-oauth-token` and sign in again.
+   Use `/login` in Claude Code and in agy. The host uses one Google account (see [Antigravity account and model](../../paseo/README.md#antigravity-account-and-model)). `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` stores the sign-in as the file `antigravity-oauth-token` in `~/.gemini/antigravity-cli`. Paseo uses the same variable. If agy does not show a sign-in URL in the container, add `-e SSH_CONNECTION=paseo` to this one command.
 7. Pair the devices: `docker exec -it --user paseo paseo paseo daemon pair`.
-8. Turn on Paseo plugins yourself in a client (Settings), then enable quota-guard. The config build never does it.
+8. Turn on Paseo plugins yourself in a client (Settings), then enable agent-policy. The config build never does it.
 
 ## Update
 
