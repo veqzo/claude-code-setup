@@ -1,6 +1,7 @@
 ---
 import '@astrojs/starlight/style/markdown.css';
 import SkillFactBox from './SkillFactBox.astro';
+import SkillSourceSection from './SkillSourceSection.astro';
 
 const { entry } = Astro.locals.starlightRoute;
 const isSkillPage = entry.id.startsWith('skills/') && entry.data.group;
@@ -22,4 +23,9 @@ const isSkillPage = entry.id.startsWith('skills/') && entry.data.group;
     )
   }
   <slot />
+  {
+    isSkillPage && entry.data.upstream && (
+      <SkillSourceSection skillId={entry.id} upstream={entry.data.upstream} />
+    )
+  }
 </div>

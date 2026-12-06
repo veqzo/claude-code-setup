@@ -1,0 +1,45 @@
+---
+import { fileURLToPath } from 'node:url';
+import { getSkillSourceSection, loadUpstreamMap } from '../lib/upstream-skills.mjs';
+
+interface Props {
+  skillId: string;
+  upstream: boolean;
+}
+
+const { skillId, upstream } = Astro.props;
+const skillName = skillId.replace(/^skills\//, '');
+const skillsDir = fileURLToPath(new URL('../../../plugin/skills', import.meta.url));
+const section = getSkillSourceSection(loadUpstreamMap(skillsDir), skillName, upstream);
+---
+
+{
+  section && (
+    <section class="skill-source-section" aria-labelledby="source-and-patch">
+      <h2 id="source-and-patch">Source and patch</h2>
+      <ul>
+        <li>
+          <strong>Source:</strong>{' '}
+          <a href={section.repoUrl} target="_blank" rel="noreferrer">
+            {section.repo}
+          </a>
+          {section.upstreamPath && (
+            <>
+              {' '}
+              (<code>{section.upstreamPath}</code>)
+            </>
+          )}
+        </li>
+        {section.commit && (
+          <li>
+            <strong>Pinned commit:</strong> <code>{section.shortCommit}</code>
+          </li>
+        )}
+        <li>
+          <strong>Patch status:</strong> {section.patchLabel}
+          {section.changes && <> — {section.changes}</>}
+        </li>
+      </ul>
+    </section>
+  )
+}
