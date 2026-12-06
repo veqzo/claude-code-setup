@@ -1,8 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-const SITE_TAGLINE =
-  'Run Claude Code and agy as one team. Specs and tickets in GitHub Issues, parallel workers in Paseo, guards in every agent.';
+import { TAGLINE } from './tagline.mjs';
 
 /**
  * Normalize text into a clean single-line summary.
@@ -165,7 +163,7 @@ export function generateLlmsTxt(entries, { siteUrl = 'https://docs.veqzo.dev', s
   const sections = [
     '# signalbox',
     '',
-    `> ${SITE_TAGLINE}`,
+    `> ${TAGLINE}`,
   ];
 
   const appendSection = (heading, items) => {

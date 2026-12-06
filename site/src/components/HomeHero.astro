@@ -1,6 +1,7 @@
 ---
 import { resolveRepoPaths } from '../lib/repo-paths.mjs';
 import { buildSiteCatalog } from '../lib/site-catalog.mjs';
+import { TAGLINE_PITCH, TAGLINE_ROLE } from '../lib/tagline.mjs';
 import IconSvg from './IconSvg.astro';
 
 const { skillPagesDir } = resolveRepoPaths(import.meta.url);
@@ -73,10 +74,9 @@ const catalog = buildSiteCatalog({ skillPagesDir });
   </svg>
 
   <h1 id="_top" class="word rise" style="--d:0ms">signalbox</h1>
-  <p class="role rise" style="--d:80ms">Run Claude Code and agy as one team.</p>
+  <p class="role rise" style="--d:80ms">{TAGLINE_ROLE}</p>
   <p class="pitch rise" style="--d:160ms">
-    Specs and tickets in GitHub Issues, parallel workers in Paseo, guards in every agent. My own setup,
-    published as a plugin with {catalog.skills.length} skills.
+    {TAGLINE_PITCH} My own setup, published as a plugin with {catalog.skills.length} skills.
   </p>
   <span class="draft"><span class="dot hollow" aria-hidden="true"></span>Draft tagline · not approved</span>
   <div class="cta rise" style="--d:240ms">
