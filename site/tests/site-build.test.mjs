@@ -15,7 +15,7 @@ const skillsDir = join(repoRoot, 'plugin', 'skills');
 const skillPagesDir = join(siteDir, 'src', 'content', 'docs', 'skills');
 
 describe('Docs site build output', () => {
-  it('builds static home page with draft tagline and install steps before other content', () => {
+  it('builds static home page with the tagline and install steps before other content', () => {
     const indexPath = join(distDir, 'index.html');
     assert.equal(existsSync(indexPath), true, 'Expected site/dist/index.html to exist');
 
@@ -26,7 +26,7 @@ describe('Docs site build output', () => {
 
     const taglineIndex = mainHtml.search(/run Claude Code and agy as one team/i);
     const installIndex = mainHtml.indexOf('INSTALL.md');
-    assert.ok(taglineIndex !== -1, 'Expected draft tagline on home page');
+    assert.ok(taglineIndex !== -1, 'Expected tagline on home page');
     assert.ok(installIndex !== -1, 'Expected install steps on home page');
     assert.ok(
       taglineIndex < installIndex,

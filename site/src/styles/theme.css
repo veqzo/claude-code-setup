@@ -356,11 +356,6 @@ a.status:hover {
   box-shadow: 0 0 0 var(--dot-ring-w) var(--signal-dim);
 }
 
-.dot.hollow {
-  background: transparent;
-  border: var(--border-w) solid var(--text-3);
-}
-
 .tag {
   font-family: var(--font-mono);
   font-size: var(--text-mono-xs);
@@ -370,19 +365,6 @@ a.status:hover {
   border-radius: var(--r-sm);
   padding: var(--pad-tag-y) var(--pad-tag-x);
   white-space: nowrap;
-}
-
-.draft {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-mono);
-  line-height: var(--text-mono-lh);
-  color: var(--text-3);
-  border: var(--border-w) dashed var(--line-strong);
-  border-radius: var(--r-pill);
-  padding: var(--pad-draft-y) var(--pad-draft-x);
 }
 
 /* Search dialog */

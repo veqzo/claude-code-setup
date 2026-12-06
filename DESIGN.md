@@ -215,7 +215,7 @@ The Docs site uses the design system of the owner's portfolio, veqzo.dev. The tw
 ### Chips
 
 - **Tag:** mono, text-3, line-strong border, radius 4 px.
-- **Draft marker:** a mono pill with a dashed border and a hollow dot, text "Draft · not approved". Put it on every text that the owner has not approved yet (tagline, "Why it is in my setup").
+- **Draft marker:** a mono pill with a dashed border and a hollow dot, text "Draft · not approved". Put it on every "Why it is in my setup" text that the owner has not approved yet. Write it as `:::caution[Draft]` above the text; docs.css styles it.
 - **Status:** mono text-3 with a 6 px dot. A green dot with a dim ring means "runs now".
 
 ### Cards / Containers
