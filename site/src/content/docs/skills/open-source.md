@@ -21,8 +21,4 @@ Run `/open-source` before making a private repository public, or when an existin
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I built `open-source` so public launches always run a full-history secret scan and produce a scannable README backed by verified code facts.
+I built `open-source` for the day a repo goes public. It always scans the full git history for secrets first. Then it writes a README that is easy to scan, and every fact in it comes from the code.

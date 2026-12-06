@@ -21,8 +21,4 @@ Use `research` when you need verified facts from external docs or source code be
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `research` to keep primary-source reading out of the main session and store cited findings in the repo where later workers can read them.
+I use `research` so that the reading of primary sources happens outside the main session. The findings go into the repo with their sources, so later workers can read them too.

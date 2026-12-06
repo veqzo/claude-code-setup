@@ -26,8 +26,4 @@ Run `/setup-matt-pocock-skills` once in each repository before using the workflo
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `setup-matt-pocock-skills` so every repo shares the same `AGENTS.md` pointer, GitHub triage labels, and `paseo.json` check setup in one pass.
+I use `setup-matt-pocock-skills` so that every repo gets the same setup in one pass: the `AGENTS.md` pointer, the GitHub triage labels and the `check` script in `paseo.json`.

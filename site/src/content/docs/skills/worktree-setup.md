@@ -24,8 +24,4 @@ Run `worktree-setup` once per project when setting up Paseo worktrees, or whenev
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I built `worktree-setup` because fresh git worktrees have no `node_modules` or virtual environments, and every worker needs one consistent `check` script to run before committing.
+I built `worktree-setup` because a fresh git worktree has no `node_modules` and no virtual environment. Every worker also needs the same `check` script to run before it commits. One `paseo.json` gives both.
