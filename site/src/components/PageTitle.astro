@@ -1,0 +1,77 @@
+---
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
+import { buildSiteCatalog, GUIDES } from '../lib/site-catalog.mjs';
+
+const { entry } = Astro.locals.starlightRoute;
+const entryId = entry?.id ?? '';
+const isHome = entryId === 'index' || entryId === '';
+
+const { skillPagesDir } = resolveRepoPaths(import.meta.url);
+const catalog = buildSiteCatalog({ skillPagesDir });
+
+let lead = entry?.data?.description ?? '';
+let crumbType: 'skill' | 'guide' | 'install' | 'other' = 'other';
+let skillMeta: { group: string; groupId: string; leverNumber: string } | null = null;
+let guideTitle = entry?.data?.title ?? '';
+
+if (entryId.startsWith('skills/')) {
+  crumbType = 'skill';
+  const slug = entryId.replace(/^skills\//, '').replace(/\.(md|mdx)$/i, '');
+  const skill = catalog.bySlug.get(slug);
+  if (skill) {
+    skillMeta = { group: skill.group, groupId: skill.groupId, leverNumber: skill.leverNumber };
+    if (!lead) lead = skill.summary;
+  }
+} else if (entryId.startsWith('guides/')) {
+  crumbType = 'guide';
+  const slug = entryId.replace(/^guides\//, '').replace(/\.(md|mdx)$/i, '');
+  const guide = GUIDES.find((item) => item.slug === slug);
+  if (guide) {
+    guideTitle = guide.title;
+    if (!lead) lead = guide.summary;
+  }
+} else if (entryId === 'install') {
+  crumbType = 'install';
+}
+---
+
+{
+  !isHome && (
+    <div class="sb-doc-head rise" style="--d:0ms">
+      <div class="sb-crumb">
+        {crumbType === 'skill' && skillMeta && (
+          <>
+            <a href="/#workflow">Skills</a>
+            <span aria-hidden="true">/</span>
+            <a href={`/#${skillMeta.groupId}`}>{skillMeta.group}</a>
+            <span aria-hidden="true">/</span>
+            <span>{skillMeta.leverNumber}</span>
+          </>
+        )}
+        {crumbType === 'guide' && (
+          <>
+            <a href="/#guides">Guides</a>
+            <span aria-hidden="true">/</span>
+            <span>{guideTitle}</span>
+          </>
+        )}
+        {crumbType === 'install' && (
+          <>
+            <a href="/">signalbox</a>
+            <span aria-hidden="true">/</span>
+            <span>Install</span>
+          </>
+        )}
+        {crumbType === 'other' && (
+          <>
+            <a href="/">signalbox</a>
+            <span aria-hidden="true">/</span>
+            <span>404</span>
+          </>
+        )}
+      </div>
+      <h1 id="_top">{entry?.data?.title ?? 'Page not found'}</h1>
+      {lead && <p class="sb-lead">{lead}</p>}
+    </div>
+  )
+}

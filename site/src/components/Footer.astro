@@ -1,0 +1,22 @@
+---
+import Pagination from 'virtual:starlight/components/Pagination';
+import ThirdPartyCredits from './ThirdPartyCredits.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const isHome = entry?.id === 'index' || entry?.id === '';
+const is404 = !entry || entry.id === '404';
+---
+
+{
+  isHome ? (
+    <footer class="sb-home-footer">
+      <ThirdPartyCredits />
+    </footer>
+  ) : (
+    !is404 && (
+      <footer class="sb-page-footer print:hidden" data-pagefind-ignore>
+        <Pagination />
+      </footer>
+    )
+  )
+}

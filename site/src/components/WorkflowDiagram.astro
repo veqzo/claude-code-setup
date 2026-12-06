@@ -1,0 +1,88 @@
+---
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
+import { buildSiteCatalog } from '../lib/site-catalog.mjs';
+import IconSvg from './IconSvg.astro';
+
+const { skillPagesDir } = resolveRepoPaths(import.meta.url);
+const catalog = buildSiteCatalog({ skillPagesDir });
+
+const workflowGroups = catalog.groups.filter((group) => group.label !== 'Toolbox');
+const toolboxGroup = catalog.groups.find((group) => group.label === 'Toolbox');
+const firstWorkflowSlug = workflowGroups[0]?.skills[0]?.slug ?? '';
+const lastWorkflowGroup = workflowGroups[workflowGroups.length - 1];
+const lastWorkflowSlug = lastWorkflowGroup?.skills[lastWorkflowGroup.skills.length - 1]?.slug ?? '';
+const firstToolboxHref = toolboxGroup?.skills[0]?.href ?? '/skills/apple-design/';
+const toolboxCount = toolboxGroup?.skills.length ?? 0;
+---
+
+<section class="sect workflow-diagram" id="workflow" aria-label="Workflow: Shape, Plan, Build, Review and ship">
+  <div class="rail">
+    <h2>
+      <span class="ic"><IconSvg name="pulse" /></span>
+      Workflow
+    </h2>
+    <p>From an idea to a merged PR. Each step is one skill.</p>
+  </div>
+
+  <div class="panel">
+    <nav class="jump" aria-label="Jump to phase" data-scroll-spy>
+      <span class="mark" aria-hidden="true"></span>
+      {workflowGroups.map((group) => <a href={`#${group.id}`}>{group.label}</a>)}
+      <a href="#toolbox">Toolbox</a>
+    </nav>
+
+    {
+      workflowGroups.map((group) => (
+        <>
+          <div class="phase" id={group.id}>
+            {group.label}
+          </div>
+          {group.skills.map((skill) => (
+            <a
+              class:list={[
+                'tl',
+                { 'tl-first': skill.slug === firstWorkflowSlug, 'tl-last': skill.slug === lastWorkflowSlug },
+              ]}
+              href={skill.href}
+            >
+              <div class="when">
+                {skill.leverNumber}
+                <span>{skill.trigger}</span>
+              </div>
+              <div class="spine">
+                <span class:list={['dot', { on: skill.isWorker }]} aria-hidden="true" />
+              </div>
+              <div>
+                <h3>
+                  {skill.slug}
+                  <small>{skill.runnerLabel}</small>
+                </h3>
+                <p>{skill.summary}</p>
+              </div>
+              <IconSvg name="arrow-right" className="go" />
+            </a>
+          ))}
+        </>
+      ))
+    }
+
+    <div class="legend" id="toolbox">
+      <span class="status">
+        <span class="dot on" aria-hidden="true"></span>
+        Runs in a Paseo worker
+      </span>
+      <span class="status">
+        <span class="dot" aria-hidden="true"></span>
+        Runs in the main session
+      </span>
+      <a class="status" href={firstToolboxHref}>
+        Toolbox · {toolboxCount} more skills →
+      </a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initScrollSpy } from '../lib/scroll-spy.mjs';
+  initScrollSpy('[data-scroll-spy]');
+</script>

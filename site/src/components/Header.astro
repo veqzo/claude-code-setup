@@ -1,0 +1,35 @@
+---
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
+import { buildSiteCatalog } from '../lib/site-catalog.mjs';
+import IconSvg from './IconSvg.astro';
+import Search from './Search.astro';
+
+const { skillPagesDir } = resolveRepoPaths(import.meta.url);
+const catalog = buildSiteCatalog({ skillPagesDir });
+const firstSkillHref = catalog.skills[0]?.href ?? '/skills/grill-with-docs/';
+
+const path = Astro.url.pathname;
+const isInstall = path === '/install/' || path === '/install';
+const isSkills = path.startsWith('/skills/');
+const isGuides = path.startsWith('/guides/');
+---
+
+<div class="sb-header-in">
+  <a class="sb-brand" href="/">signalbox</a>
+  <nav class="sb-nav" aria-label="Primary">
+    <a href="/install/" class:list={[{ cur: isInstall }]} aria-current={isInstall ? 'page' : undefined}>Install</a>
+    <a href="/#workflow">Workflow</a>
+    <a href={firstSkillHref} class:list={[{ cur: isSkills }]}>Skills</a>
+    <a href="/#guides" class:list={[{ cur: isGuides }]}>Guides</a>
+  </nav>
+  <div class="sb-tools">
+    <Search />
+    <a class="sb-btn" href="https://github.com/veqzo/signalbox" target="_blank" rel="noreferrer" aria-label="GitHub">
+      <IconSvg name="github" />
+      <span class="gh-label">GitHub</span>
+    </a>
+    <button type="button" class="sb-btn sb-menu" data-drawer-open aria-label="Open menu">
+      <IconSvg name="menu" />
+    </button>
+  </div>
+</div>

@@ -1,0 +1,302 @@
+---
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
+import { buildSearchItems, buildSiteCatalog } from '../lib/site-catalog.mjs';
+import IconSvg from './IconSvg.astro';
+
+const { skillPagesDir } = resolveRepoPaths(import.meta.url);
+const catalog = buildSiteCatalog({ skillPagesDir });
+const searchItems = buildSearchItems(catalog);
+const serializedItems = JSON.stringify(searchItems).replace(/</g, '\\u003c');
+---
+
+<site-search class="sb-search-wrap" data-prod={import.meta.env.PROD ? 'true' : 'false'}>
+  <button
+    type="button"
+    class="sb-btn sb-search-btn"
+    data-open-search
+    aria-label="Search docs"
+    aria-keyshortcuts="Control+K"
+  >
+    <IconSvg name="search" />
+    <span class="s-lab">Search docs</span>
+    <kbd data-search-kbd>Ctrl K</kbd>
+  </button>
+
+  <dialog class="sb-cmd" id="sb-search-dialog" aria-label="Search docs">
+    <div class="sb-cmd-in">
+      <IconSvg name="search" />
+      <input
+        type="search"
+        placeholder="Search skills, guides and install"
+        aria-label="Search docs"
+        autocomplete="off"
+      />
+      <kbd>Esc</kbd>
+    </div>
+    <ul class="sb-cmd-list" role="listbox" aria-label="Search results"></ul>
+    <div class="sb-cmd-foot mono">
+      <span>↑ ↓ move</span>
+      <span>Enter open</span>
+      <span>Esc close</span>
+    </div>
+  </dialog>
+
+  <script type="application/json" data-search-items set:html={serializedItems} />
+</site-search>
+
+<script is:inline>
+  (() => {
+    if (/(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+      document.querySelectorAll('[data-search-kbd]').forEach((kbd) => {
+        kbd.textContent = '⌘ K';
+      });
+      const trigger = document.querySelector('button[data-open-search][aria-keyshortcuts]');
+      if (trigger) trigger.setAttribute('aria-keyshortcuts', 'Meta+K');
+    }
+  })();
+</script>
+
+<script>
+  interface SearchItem {
+    name: string;
+    group: string;
+    leverNumber: string | null;
+    href: string;
+    summary: string;
+  }
+
+  class SignalboxSearch extends HTMLElement {
+    connectedCallback() {
+      if (this.dataset.bound === 'true') return;
+      this.dataset.bound = 'true';
+
+      const dialog = this.querySelector('dialog');
+      const input = dialog?.querySelector('input');
+      const list = dialog?.querySelector('ul');
+      const dataEl = this.querySelector('[data-search-items]');
+      if (!(dialog instanceof HTMLDialogElement) || !(input instanceof HTMLInputElement) || !list || !dataEl) {
+        return;
+      }
+
+      let items: SearchItem[] = [];
+      try {
+        items = JSON.parse(dataEl.textContent || '[]');
+      } catch {
+        items = [];
+      }
+
+      const isProd = this.dataset.prod === 'true';
+      let pagefindPromise: Promise<any> | null = null;
+      const loadPagefind = () => {
+        if (!isProd) return Promise.resolve(null);
+        if (!pagefindPromise) {
+          const pfPath = '/pagefind/pagefind.js';
+          pagefindPromise = import(/* @vite-ignore */ pfPath)
+            .then(async (pf) => {
+              await pf.init?.();
+              return pf;
+            })
+            .catch(() => null);
+        }
+        return pagefindPromise;
+      };
+
+      let selectedIndex = 0;
+      let shown: SearchItem[] = [];
+      let querySequence = 0;
+
+      const normalizeHref = (url: string) => {
+        const clean = url.replace(/index\.html$/, '');
+        if (!clean || clean === '/') return '/';
+        return clean.endsWith('/') ? clean : `${clean}/`;
+      };
+
+      const renderList = () => {
+        list.replaceChildren();
+        if (!shown.length) {
+          const empty = document.createElement('li');
+          empty.className = 'none';
+          empty.append('No page matches. Try a skill name such as ');
+          const code = document.createElement('code');
+          code.textContent = 'tdd';
+          empty.append(code, '.');
+          list.append(empty);
+          return;
+        }
+
+        selectedIndex = Math.max(0, Math.min(selectedIndex, shown.length - 1));
+        shown.forEach((item, index) => {
+          const li = document.createElement('li');
+          li.setAttribute('role', 'option');
+          li.setAttribute('aria-selected', String(index === selectedIndex));
+
+          const anchor = document.createElement('a');
+          anchor.href = item.href;
+          anchor.addEventListener('click', () => dialog.close());
+
+          const num = document.createElement('span');
+          num.className = 'mono';
+          num.textContent = item.leverNumber ?? '··';
+
+          const title = document.createElement('b');
+          title.textContent = item.name;
+
+          const group = document.createElement('span');
+          group.className = 'g';
+          group.textContent = item.group;
+
+          anchor.append(num, title, group);
+          li.append(anchor);
+          list.append(li);
+        });
+      };
+
+      const scoreItem = (item: SearchItem, query: string) => {
+        if (!query) return 0;
+        const name = item.name.toLowerCase();
+        const group = item.group.toLowerCase();
+        const num = (item.leverNumber ?? '').toLowerCase();
+        const summary = item.summary.toLowerCase();
+        if (name === query || num === query) return 1;
+        if (name.startsWith(query)) return 2;
+        if (name.includes(query)) return 3;
+        if (group.includes(query)) return 4;
+        if (summary.includes(query)) return 5;
+        return 0;
+      };
+
+      const runFilter = async () => {
+        const seq = ++querySequence;
+        const query = input.value.trim().toLowerCase();
+        const catalogHits = (
+          query
+            ? items
+                .map((item, idx) => ({ item, idx, score: scoreItem(item, query) }))
+                .filter((entry) => entry.score > 0)
+                .sort((a, b) => a.score - b.score || a.idx - b.idx)
+                .map((entry) => entry.item)
+            : items
+        ).slice(0, 9);
+
+        shown = catalogHits;
+        selectedIndex = 0;
+        renderList();
+
+        if (!query || query.length < 2 || catalogHits.length >= 9) return;
+        const pf = await loadPagefind();
+        if (!pf || seq !== querySequence) return;
+
+        try {
+          const searchResult = await pf.search(query);
+          const extraHits: SearchItem[] = [];
+          const seen = new Set(catalogHits.map((item) => item.href));
+
+          for (const result of (searchResult?.results ?? []).slice(0, 6)) {
+            const data = await result.data();
+            if (seq !== querySequence) return;
+            const href = normalizeHref(data.url || '/');
+            if (seen.has(href)) continue;
+            seen.add(href);
+
+            const matched = items.find((item) => item.href === href);
+            extraHits.push(
+              matched ?? {
+                name: data.meta?.title || href,
+                group: href.startsWith('/guides/') ? 'Guides' : 'Page',
+                leverNumber: null,
+                href,
+                summary: '',
+              },
+            );
+            if (catalogHits.length + extraHits.length >= 9) break;
+          }
+
+          if (seq === querySequence && extraHits.length > 0) {
+            shown = [...catalogHits, ...extraHits].slice(0, 9);
+            renderList();
+          }
+        } catch {
+          // Pagefind is progressive enhancement over catalog items.
+        }
+      };
+
+      const openSearch = () => {
+        const drawer = document.getElementById('sb-drawer');
+        if (drawer instanceof HTMLDialogElement && drawer.open) {
+          drawer.close();
+        }
+        input.value = '';
+        selectedIndex = 0;
+        void runFilter();
+        if (!dialog.open) dialog.showModal();
+        input.focus();
+      };
+
+      document.querySelectorAll('[data-open-search]').forEach((btn) => {
+        btn.addEventListener('click', openSearch);
+      });
+
+      input.addEventListener('input', () => {
+        void runFilter();
+      });
+
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          if (shown.length > 0) {
+            selectedIndex = Math.min(selectedIndex + 1, shown.length - 1);
+            renderList();
+            list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+          }
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (shown.length > 0) {
+            selectedIndex = Math.max(selectedIndex - 1, 0);
+            renderList();
+            list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+          }
+        } else if (event.key === 'Enter' && shown[selectedIndex]) {
+          event.preventDefault();
+          const targetHref = shown[selectedIndex].href;
+          dialog.close();
+          window.location.assign(targetHref);
+        }
+      });
+
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) {
+          dialog.close();
+        }
+      });
+
+      window.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+          event.preventDefault();
+          if (dialog.open) {
+            dialog.close();
+          } else {
+            openSearch();
+          }
+          return;
+        }
+
+        if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const active = document.activeElement;
+          const isTyping =
+            active instanceof HTMLInputElement ||
+            active instanceof HTMLTextAreaElement ||
+            active instanceof HTMLSelectElement ||
+            (active instanceof HTMLElement && active.isContentEditable);
+          if (!isTyping && !dialog.open) {
+            event.preventDefault();
+            openSearch();
+          }
+        }
+      });
+    }
+  }
+
+  if (!customElements.get('site-search')) {
+    customElements.define('site-search', SignalboxSearch);
+  }
+</script>

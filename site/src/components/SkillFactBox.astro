@@ -1,0 +1,77 @@
+---
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
+import { buildSiteCatalog } from '../lib/site-catalog.mjs';
+import { loadUpstreamMap } from '../lib/upstream-skills.mjs';
+import OnThisPage from './OnThisPage.astro';
+
+interface Props {
+  skillId: string;
+  data: {
+    group: string;
+    runner: string;
+    provider: string;
+    trigger: string;
+    upstream: boolean;
+  };
+}
+
+const { skillId, data } = Astro.props;
+const skillName = skillId.replace(/^skills\//, '').replace(/\.(md|mdx)$/i, '');
+
+const { skillsDir, skillPagesDir } = resolveRepoPaths(import.meta.url);
+
+const upstreamInfo = data.upstream ? loadUpstreamMap(skillsDir).get(skillName) : null;
+const catalog = buildSiteCatalog({ skillPagesDir });
+const skill = catalog.bySlug.get(skillName);
+
+const isWorker = skill ? skill.isWorker : data.runner === 'Paseo worker';
+const runnerLabel = skill ? skill.runnerLabel : data.runner;
+const providerLabel = skill ? skill.providerLabel : data.provider;
+const triggerLabel = skill ? skill.triggerLabel : data.trigger;
+const command = skill ? skill.command : `/${skillName}`;
+const leverNumber = skill?.leverNumber ?? '';
+
+let sourceLabel = 'Own skill';
+if (data.upstream) {
+  sourceLabel = upstreamInfo?.patched ? 'Upstream, patched' : 'Upstream';
+}
+
+const rawHeadings = (Astro.locals.starlightRoute.toc?.items ?? [])
+  .filter((item) => item.slug && item.slug !== '_top' && item.depth <= 2)
+  .map((item) => ({ slug: item.slug, text: item.text }));
+
+const tocHeadings =
+  data.upstream && !rawHeadings.some((item) => item.slug === 'source-and-patch')
+    ? [...rawHeadings, { slug: 'source-and-patch', text: 'Source and patch' }]
+    : rawHeadings;
+---
+
+<aside class="skill-fact-box sb-facts panel" aria-label="Skill facts" data-pagefind-ignore>
+  <div class="panel-h">
+    <span>Facts</span>
+    <span class="mono">{data.group}{leverNumber ? ` · ${leverNumber}` : ''}</span>
+  </div>
+  <dl>
+    <div class="kv">
+      <dt>Runner</dt>
+      <dd><span class:list={['dot', { on: isWorker }]} aria-hidden="true" />{runnerLabel}</dd>
+    </div>
+    <div class="kv">
+      <dt>Provider</dt>
+      <dd>{providerLabel}</dd>
+    </div>
+    <div class="kv">
+      <dt>Trigger</dt>
+      <dd>{triggerLabel}</dd>
+    </div>
+    <div class="kv">
+      <dt>Command</dt>
+      <dd><code>{command}</code></dd>
+    </div>
+    <div class="kv">
+      <dt>Source</dt>
+      <dd>{sourceLabel}</dd>
+    </div>
+  </dl>
+  <OnThisPage headings={tocHeadings} />
+</aside>

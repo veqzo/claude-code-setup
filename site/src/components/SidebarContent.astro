@@ -1,0 +1,130 @@
+---
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
+import { buildSiteCatalog } from '../lib/site-catalog.mjs';
+import IconSvg from './IconSvg.astro';
+
+interface Props {
+  currentPath: string;
+  inDrawer?: boolean;
+}
+
+const { currentPath, inDrawer = false } = Astro.props;
+const { skillPagesDir } = resolveRepoPaths(import.meta.url);
+const catalog = buildSiteCatalog({ skillPagesDir });
+
+const normalizePath = (value: string) => {
+  const clean = value.split(/[?#]/)[0];
+  if (!clean || clean === '/') return '/';
+  const withLead = clean.startsWith('/') ? clean : `/${clean}`;
+  return withLead.endsWith('/') ? withLead : `${withLead}/`;
+};
+
+const current = normalizePath(currentPath);
+const currentSkill = catalog.byHref.get(current);
+const currentGroup = currentSkill?.group;
+---
+
+<div data-sidebar-root>
+  {
+    inDrawer && (
+      <a
+        href="/install/"
+        class:list={['sb-side-install', { cur: current === '/install/' }]}
+        aria-current={current === '/install/' ? 'page' : undefined}
+      >
+        Install
+      </a>
+    )
+  }
+
+  <label class="sb-filter">
+    <IconSvg name="filter" />
+    <input
+      type="search"
+      placeholder="Filter skills"
+      aria-label="Filter skills"
+      autocomplete="off"
+      data-sidebar-filter
+    />
+  </label>
+
+  {
+    catalog.groups.map((group) => {
+      const isOpen = group.label !== 'Toolbox' || currentGroup === 'Toolbox';
+      return (
+        <details open={isOpen} data-sidebar-group data-default-open={String(isOpen)}>
+          <summary>
+            <IconSvg name="chevron-right" className="chev" />
+            <span>{group.label}</span>
+            <span class="mono cnt">{group.skills.length}</span>
+          </summary>
+          {group.skills.map((skill) => {
+            const isCurrent = current === skill.href;
+            return (
+              <a
+                href={skill.href}
+                class:list={[{ cur: isCurrent }]}
+                aria-current={isCurrent ? 'page' : undefined}
+                data-filter-item={`${skill.slug} ${skill.leverNumber}`}
+              >
+                <span class="mono sb-num">{skill.leverNumber}</span>
+                <span>{skill.slug}</span>
+              </a>
+            );
+          })}
+        </details>
+      );
+    })
+  }
+
+  <details open data-sidebar-group data-default-open="true">
+    <summary>
+      <IconSvg name="chevron-right" className="chev" />
+      <span>Guides</span>
+      <span class="mono cnt">{catalog.guides.length}</span>
+    </summary>
+    {
+      catalog.guides.map((guide) => {
+        const isCurrent = current === guide.href;
+        return (
+          <a
+            href={guide.href}
+            class:list={[{ cur: isCurrent }]}
+            aria-current={isCurrent ? 'page' : undefined}
+            data-filter-item={`${guide.title.toLowerCase()} ${guide.slug}`}
+          >
+            <span>{guide.title}</span>
+          </a>
+        );
+      })
+    }
+  </details>
+</div>
+
+<script>
+  document.querySelectorAll('[data-sidebar-root]').forEach((root) => {
+    const input = root.querySelector('[data-sidebar-filter]');
+    if (!(input instanceof HTMLInputElement)) return;
+
+    const groups = [...root.querySelectorAll('details[data-sidebar-group]')];
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      groups.forEach((group) => {
+        let hits = 0;
+        group.querySelectorAll('a[data-filter-item]').forEach((link) => {
+          const haystack = link.getAttribute('data-filter-item') ?? '';
+          const match = !q || haystack.includes(q);
+          (link as HTMLElement).hidden = !match;
+          if (match) hits += 1;
+        });
+
+        (group as HTMLElement).hidden = hits === 0;
+        if (q) {
+          group.open = hits > 0;
+        } else {
+          group.open = group.getAttribute('data-default-open') === 'true';
+        }
+      });
+    });
+  });
+</script>

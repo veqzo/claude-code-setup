@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env*
+**/.env*
+**/*.pem
+**/*.key
+node_modules
+**/node_modules
+dist
+**/dist
+.astro
+**/.astro

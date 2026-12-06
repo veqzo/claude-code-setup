@@ -1,0 +1,36 @@
+---
+import { GUIDES } from '../lib/site-catalog.mjs';
+import IconSvg from './IconSvg.astro';
+
+const GUIDE_ICONS: Record<string, 'git-branch' | 'server' | 'shield' | 'file'> = {
+  workflow: 'git-branch',
+  paseo: 'server',
+  'bash-guard': 'shield',
+  reference: 'file',
+};
+---
+
+<section class="sect sect-last" id="guides" aria-labelledby="guides-h">
+  <div class="rail">
+    <h2 id="guides-h">
+      <span class="ic"><IconSvg name="book" /></span>
+      Guides
+    </h2>
+    <p>The long texts from the repo's docs folder.</p>
+  </div>
+
+  <div class="panel">
+    {
+      GUIDES.map((guide) => (
+        <a class="row" href={guide.href}>
+          <span class="ib">
+            <IconSvg name={GUIDE_ICONS[guide.slug] ?? 'file'} />
+          </span>
+          <b>{guide.title}</b>
+          <span class="d">{guide.summary}</span>
+          <span class="status">{guide.badge}</span>
+        </a>
+      ))
+    }
+  </div>
+</section>
