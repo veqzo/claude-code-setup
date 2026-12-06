@@ -28,8 +28,4 @@ Run `/to-spec` right after you finish shaping a feature and agree on the design.
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-Putting the agreed problem, user stories, implementation decisions, and testing seams into one spec issue gives every downstream agent a stable source of truth. Avoiding file paths and code snippets in the spec keeps it from going stale as files move.
+The spec issue is the one place that holds what I agreed on: the problem, the user stories, the decisions and the test seams. Every agent after it reads that issue, not my chat. It names no file paths and has no code, so it stays correct when files move.

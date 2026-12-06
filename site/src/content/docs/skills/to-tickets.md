@@ -28,8 +28,4 @@ Run `/to-tickets` after a spec issue is published and ready to break into builda
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-Vertical-slice tickets with explicit blocking edges let an orchestrator find the open frontier and run up to three workers in parallel. Keeping each ticket small enough for one fresh context window reduces drift and makes diffs easy to review.
+I want workers to run in parallel without getting in each other's way. Each ticket is a thin slice that one worker can finish in one fresh context, and it names the tickets that block it. So the orchestrator can start up to three workers on the open tickets, and each diff stays small enough for me to review.
