@@ -19,8 +19,8 @@ Run `worktree-setup` once per project when setting up Paseo worktrees, or whenev
 
 `worktree-setup` is a project-setup prerequisite in the Toolbox:
 
-- Called by [/skills/setup-matt-pocock-skills/](/skills/setup-matt-pocock-skills/) when `paseo.json` is missing.
-- Required before [/skills/implement-spec/](/skills/implement-spec/), [/skills/implement/](/skills/implement/), and [/skills/ship/](/skills/ship/), which all run the `check` script from `paseo.json`.
+- Called by [setup-matt-pocock-skills](/skills/setup-matt-pocock-skills/) when `paseo.json` is missing.
+- Required before [implement-spec](/skills/implement-spec/), [implement](/skills/implement/), and [ship](/skills/ship/), which all run the `check` script from `paseo.json`.
 
 ## Why it is in my setup
 

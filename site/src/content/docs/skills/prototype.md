@@ -24,8 +24,8 @@ Use `prototype` when a state machine is hard to reason about on paper or when yo
 
 `prototype` runs before or alongside Shape and Plan:
 
-- Feeds decisions into [/skills/grill-with-docs/](/skills/grill-with-docs/), [/skills/to-spec/](/skills/to-spec/), or [/skills/to-tickets/](/skills/to-tickets/).
-- For UI polish on real production code, use [/skills/impeccable/](/skills/impeccable/) instead.
+- Feeds decisions into [grill-with-docs](/skills/grill-with-docs/), [to-spec](/skills/to-spec/), or [to-tickets](/skills/to-tickets/).
+- For UI polish on real production code, use [impeccable](/skills/impeccable/) instead.
 
 ## Why it is in my setup
 
@@ -34,7 +34,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `prototype` to test risky UI or state-model ideas in throwaway code so experimental code never leaks onto `main`.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), unpatched.

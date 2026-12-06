@@ -17,7 +17,7 @@ Use `apple-design` when building or refining web UI interactions that involve ge
 
 ## Where it fits
 
-`apple-design` is a specialized UI reference in the Toolbox. Pair it with [/skills/impeccable/](/skills/impeccable/) when designing or polishing interactive frontend surfaces.
+`apple-design` is a specialized UI reference in the Toolbox. Pair it with [impeccable](/skills/impeccable/) when designing or polishing interactive frontend surfaces.
 
 ## Why it is in my setup
 
@@ -26,7 +26,3 @@ This text is a draft for the owner to review.
 :::
 
 I include `apple-design` so agents build gesture-driven web UI with interruptible springs and instant feedback instead of fixed CSS transitions.
-
-## Source and patch
-
-Upstream skill from [emilkowalski/skills](https://github.com/emilkowalski/skills) (MIT). The local copy shortens the frontmatter `description` and removes the `Initial Response` section.

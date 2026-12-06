@@ -17,7 +17,7 @@ Use `writing-for-agents` when creating or editing a skill, updating `AGENTS.md` 
 
 ## Where it fits
 
-`writing-for-agents` is a meta-skill in the Toolbox. [/skills/retro/](/skills/retro/) calls it whenever a retrospective proposes edits to skills or steering files.
+`writing-for-agents` is a meta-skill in the Toolbox. [retro](/skills/retro/) calls it whenever a retrospective proposes edits to skills or steering files.
 
 ## Why it is in my setup
 
@@ -26,7 +26,3 @@ This text is a draft for the owner to review.
 :::
 
 I keep `writing-for-agents` so skills and `CLAUDE.md` stay concise, use positive instructions, and disclose detail behind pointers instead of bloating always-loaded context.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), unpatched.

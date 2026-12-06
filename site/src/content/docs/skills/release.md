@@ -23,8 +23,8 @@ Run `/release` on `master` or `main` when you are ready to cut a new version tag
 
 `release` runs after feature branches are merged:
 
-- Before: [/skills/ship/](/skills/ship/) pushes feature branches and opens PRs for review and merge.
-- After: [/skills/retro/](/skills/retro/) reviews the session for agent-environment improvements.
+- Before: [ship](/skills/ship/) pushes feature branches and opens PRs for review and merge.
+- After: [retro](/skills/retro/) reviews the session for agent-environment improvements.
 
 ## Why it is in my setup
 

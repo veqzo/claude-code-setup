@@ -19,9 +19,9 @@ Run `/triage` when new issues or external PRs arrive and need sorting, verificat
 
 `triage` is an intake entry point in the Toolbox:
 
-- Requires tracker and label setup from [/skills/setup-matt-pocock-skills/](/skills/setup-matt-pocock-skills/).
-- Calls [/skills/grilling/](/skills/grilling/) and [/skills/domain-modeling/](/skills/domain-modeling/) when a request needs clarification.
-- Outputs `ready-for-agent` issues that [/skills/implement/](/skills/implement/) or [/skills/implement-spec/](/skills/implement-spec/) can pick up.
+- Requires tracker and label setup from [setup-matt-pocock-skills](/skills/setup-matt-pocock-skills/).
+- Calls [grilling](/skills/grilling/) and [domain-modeling](/skills/domain-modeling/) when a request needs clarification.
+- Outputs `ready-for-agent` issues that [implement](/skills/implement/) or [implement-spec](/skills/implement-spec/) can pick up.
 
 ## Why it is in my setup
 
@@ -30,7 +30,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `triage` to verify incoming issues and external PRs before labeling them `ready-for-agent` so workers only receive checked, well-scoped briefs.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), unpatched.

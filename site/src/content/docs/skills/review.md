@@ -31,8 +31,8 @@ Do not run it inside a Paseo worker session. Workers build one ticket and skip r
 
 `review` is the first step in Review and ship:
 
-- Before: [/skills/implement-spec/](/skills/implement-spec/) merges all worker branches into the integration branch, or [/skills/implement/](/skills/implement/) builds one ticket with [/skills/tdd/](/skills/tdd/). Requires tracker configuration from [/skills/setup-matt-pocock-skills/](/skills/setup-matt-pocock-skills/).
-- After: [/skills/pr/](/skills/pr/) writes the pull request body and [/skills/ship/](/skills/ship/) commits, checks, and pushes the branch.
+- Before: [implement-spec](/skills/implement-spec/) merges all worker branches into the integration branch, or [implement](/skills/implement/) builds one ticket with [tdd](/skills/tdd/). Requires tracker configuration from [setup-matt-pocock-skills](/skills/setup-matt-pocock-skills/).
+- After: [pr](/skills/pr/) writes the pull request body and [ship](/skills/ship/) commits, checks, and pushes the branch.
 
 ## Why it is in my setup
 
@@ -41,7 +41,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `review` so every branch gets separate Bugs, Standards, and Spec passes instead of one unfocused review. The three-round stop rule prevents infinite fix loops while catching regressions introduced by fixes.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT). The local patch renames `code-review` to `review` and adds the `<!-- orchestrator -->` Paseo section to route the Bugs and Standards passes to read-only `reviewer` or `reviewer-claude` Paseo agents.

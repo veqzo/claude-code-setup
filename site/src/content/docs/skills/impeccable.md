@@ -17,7 +17,7 @@ Use `impeccable` when building, critiquing, auditing, or polishing a web interfa
 
 ## Where it fits
 
-`impeccable` is the primary UI design skill in the Toolbox. `ui-design.md` invokes it for design critique, and you can pair it with [/skills/apple-design/](/skills/apple-design/) for gesture-driven motion on the web.
+`impeccable` is the primary UI design skill in the Toolbox. `ui-design.md` invokes it for design critique, and you can pair it with [apple-design](/skills/apple-design/) for gesture-driven motion on the web.
 
 ## Why it is in my setup
 
@@ -26,7 +26,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `impeccable` so UI work follows `DESIGN.md`, avoids generic AI layout habits, and gets a structured critique and polish pass before shipping.
-
-## Source and patch
-
-Upstream skill from [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0, version 4.8.0), with native references derived from [ehmo/platform-design-skills](https://github.com/ehmo/platform-design-skills) (MIT). One line in `SKILL.md` is shortened locally, and its per-edit hook stays off.

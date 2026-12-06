@@ -17,7 +17,7 @@ Run `/handoff` when a context window is nearly full or a usage limit is near in 
 
 ## Where it fits
 
-`handoff` is a session-continuity tool in the Toolbox. Because the workflow stores state in GitHub Issues and branches (see [/skills/implement/](/skills/implement/) and [/skills/implement-spec/](/skills/implement-spec/)), the handoff note stays brief and points to those artifacts.
+`handoff` is a session-continuity tool in the Toolbox. Because the workflow stores state in GitHub Issues and branches (see [implement](/skills/implement/) and [implement-spec](/skills/implement-spec/)), the handoff note stays brief and points to those artifacts.
 
 ## Why it is in my setup
 
@@ -26,7 +26,3 @@ This text is a draft for the owner to review.
 :::
 
 I keep `handoff` for mid-task switches when I move between machines or hit a session limit before a ticket is finished.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), unpatched.

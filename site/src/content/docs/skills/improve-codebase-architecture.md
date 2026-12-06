@@ -19,9 +19,9 @@ Run `/improve-codebase-architecture` when a subsystem feels fragmented, hard to 
 
 `improve-codebase-architecture` is a standalone refactoring tool in the Toolbox:
 
-- Uses [/skills/codebase-design/](/skills/codebase-design/) for module, interface, depth, and seam terminology.
-- Uses [/skills/grilling/](/skills/grilling/) and [/skills/domain-modeling/](/skills/domain-modeling/) once you pick a candidate to explore.
-- Feeds into [/skills/to-spec/](/skills/to-spec/) or [/skills/to-tickets/](/skills/to-tickets/) if you decide to schedule the refactor.
+- Uses [codebase-design](/skills/codebase-design/) for module, interface, depth, and seam terminology.
+- Uses [grilling](/skills/grilling/) and [domain-modeling](/skills/domain-modeling/) once you pick a candidate to explore.
+- Feeds into [to-spec](/skills/to-spec/) or [to-tickets](/skills/to-tickets/) if you decide to schedule the refactor.
 
 ## Why it is in my setup
 
@@ -30,7 +30,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `improve-codebase-architecture` to spot shallow wrappers in active code areas and evaluate deepening options visually before writing any code.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), unpatched.

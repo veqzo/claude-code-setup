@@ -27,8 +27,8 @@ Use `pr` whenever you prepare a pull request description from a branch diff.
 
 `pr` sits between review and shipping:
 
-- Before: [/skills/review/](/skills/review/) checks the branch for bugs, standard breaks, and spec compliance.
-- After: [/skills/ship/](/skills/ship/) runs final checks and pushes the feature branch (or creates the PR when passed `pr`).
+- Before: [review](/skills/review/) checks the branch for bugs, standard breaks, and spec compliance.
+- After: [ship](/skills/ship/) runs final checks and pushes the feature branch (or creates the PR when passed `pr`).
 
 ## Why it is in my setup
 
@@ -37,7 +37,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `pr` so pull requests show the shape of a change and its merge risk at a glance instead of walls of prose.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), crediting Dex Horthy / Humanlayer (`show-me`). Unpatched.

@@ -19,7 +19,7 @@ Use `diagnosing-bugs` when something is broken, throwing errors, flaking, or run
 
 ## Where it fits
 
-`diagnosing-bugs` is an investigative entry point outside the normal feature flow. Once you isolate the root cause, fix it test-first with [/skills/tdd/](/skills/tdd/) or capture the issue with [/skills/triage/](/skills/triage/).
+`diagnosing-bugs` is an investigative entry point outside the normal feature flow. Once you isolate the root cause, fix it test-first with [tdd](/skills/tdd/) or capture the issue with [triage](/skills/triage/).
 
 ## Why it is in my setup
 
@@ -28,7 +28,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `diagnosing-bugs` so agents build a fast, repeatable reproduction before proposing fixes instead of editing code on guesswork.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), unpatched.

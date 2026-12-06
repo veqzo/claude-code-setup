@@ -23,8 +23,8 @@ Run `/ship` when your feature branch is ready to push, or `/ship pr` when you al
 
 `ship` is the push step in Review and ship:
 
-- Before: [/skills/review/](/skills/review/) verifies the branch and [/skills/pr/](/skills/pr/) shapes the PR body.
-- After: once the PR is merged to the default branch, run [/skills/release/](/skills/release/) to tag a release or [/skills/retro/](/skills/retro/) to capture environment improvements.
+- Before: [review](/skills/review/) verifies the branch and [pr](/skills/pr/) shapes the PR body.
+- After: once the PR is merged to the default branch, run [release](/skills/release/) to tag a release or [retro](/skills/retro/) to capture environment improvements.
 
 ## Why it is in my setup
 

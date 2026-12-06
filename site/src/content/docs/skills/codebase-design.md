@@ -19,9 +19,9 @@ Use `codebase-design` when designing a new module interface, deciding where to p
 
 `codebase-design` supports both design and implementation skills:
 
-- Consulted by [/skills/tdd/](/skills/tdd/) when the shape of a test seam is in question.
-- Consulted by [/skills/improve-codebase-architecture/](/skills/improve-codebase-architecture/) when scanning for shallow modules and exploring alternative interfaces.
-- Uses [/skills/domain-modeling/](/skills/domain-modeling/) terms from `GLOSSARY.md` when naming seams.
+- Consulted by [tdd](/skills/tdd/) when the shape of a test seam is in question.
+- Consulted by [improve-codebase-architecture](/skills/improve-codebase-architecture/) when scanning for shallow modules and exploring alternative interfaces.
+- Uses [domain-modeling](/skills/domain-modeling/) terms from `GLOSSARY.md` when naming seams.
 
 ## Why it is in my setup
 
@@ -30,7 +30,3 @@ This text is a draft for the owner to review.
 :::
 
 I keep `codebase-design` so agents use one exact vocabulary for modules and seams instead of drifting between "service", "component", and "API".
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT). The local patch updates `DESIGN-IT-TWICE.md` to spawn parallel Paseo `explorer` agents in their own worktrees and archive each workspace after reading the result.

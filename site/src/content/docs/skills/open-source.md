@@ -17,7 +17,7 @@ Run `/open-source` before making a private repository public, or when an existin
 
 ## Where it fits
 
-`open-source` is a standalone launch-readiness tool in the Toolbox. It uses the same `explorer` Paseo pattern as [/skills/implement-spec/](/skills/implement-spec/) and complements [/skills/release/](/skills/release/) when preparing public repos.
+`open-source` is a standalone launch-readiness tool in the Toolbox. It uses the same `explorer` Paseo pattern as [implement-spec](/skills/implement-spec/) and complements [release](/skills/release/) when preparing public repos.
 
 ## Why it is in my setup
 

@@ -19,9 +19,9 @@ Use `domain-modeling` when naming domain concepts, writing or updating `GLOSSARY
 
 `domain-modeling` feeds the shared vocabulary used across the workflow:
 
-- [/skills/grill-with-docs/](/skills/grill-with-docs/) calls it during Shape to write `GLOSSARY.md` and ADRs.
-- [/skills/improve-codebase-architecture/](/skills/improve-codebase-architecture/) calls it when naming deepened modules or recording rejected refactors.
-- [/skills/tdd/](/skills/tdd/), [/skills/codebase-design/](/skills/codebase-design/), and [/skills/pr/](/skills/pr/) read `GLOSSARY.md` to stay consistent.
+- [grill-with-docs](/skills/grill-with-docs/) calls it during Shape to write `GLOSSARY.md` and ADRs.
+- [improve-codebase-architecture](/skills/improve-codebase-architecture/) calls it when naming deepened modules or recording rejected refactors.
+- [tdd](/skills/tdd/), [codebase-design](/skills/codebase-design/), and [pr](/skills/pr/) read `GLOSSARY.md` to stay consistent.
 
 ## Why it is in my setup
 
@@ -30,7 +30,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `domain-modeling` to keep `GLOSSARY.md` free of implementation details and ensure every agent uses the same domain words.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), unpatched.

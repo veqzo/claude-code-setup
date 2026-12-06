@@ -17,7 +17,7 @@ Use `research` when you need verified facts from external docs or source code be
 
 ## Where it fits
 
-`research` is a supporting Toolbox skill used before or during planning. Its saved Markdown notes serve as context pointers for [/skills/to-spec/](/skills/to-spec/), [/skills/to-tickets/](/skills/to-tickets/), and [/skills/implement-spec/](/skills/implement-spec/).
+`research` is a supporting Toolbox skill used before or during planning. Its saved Markdown notes serve as context pointers for [to-spec](/skills/to-spec/), [to-tickets](/skills/to-tickets/), and [implement-spec](/skills/implement-spec/).
 
 ## Why it is in my setup
 
@@ -26,7 +26,3 @@ This text is a draft for the owner to review.
 :::
 
 I use `research` to keep primary-source reading out of the main session and store cited findings in the repo where later workers can read them.
-
-## Source and patch
-
-Upstream skill from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), unpatched.
