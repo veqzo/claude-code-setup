@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { listShippedSkills } from '../src/lib/skill-parity.mjs';
-import { buildSkillSidebar } from '../src/lib/skill-sidebar.mjs';
+import { buildSiteCatalog } from '../src/lib/site-catalog.mjs';
 import { loadThirdPartyCredits, loadUpstreamMap } from '../src/lib/upstream-skills.mjs';
 
 const testsDir = dirname(fileURLToPath(import.meta.url));
@@ -24,7 +24,7 @@ describe('Docs site build output', () => {
     assert.ok(mainMatch, 'Expected <main> element in index.html');
     const mainHtml = mainMatch[0];
 
-    const taglineIndex = mainHtml.indexOf('run Claude Code and agy as one team');
+    const taglineIndex = mainHtml.search(/run Claude Code and agy as one team/i);
     const installIndex = mainHtml.indexOf('INSTALL.md');
     assert.ok(taglineIndex !== -1, 'Expected draft tagline on home page');
     assert.ok(installIndex !== -1, 'Expected install steps on home page');
@@ -137,7 +137,7 @@ describe('Docs site build output', () => {
         );
         assert.match(
           html,
-          /Unpatched|Local patch:|Local changes/,
+          /Unpatched|Local patch|Local changes/,
           `Expected patch status on ${skill}`,
         );
       }
@@ -208,7 +208,7 @@ describe('Docs site build output', () => {
     }
   });
 
-  it('renders workflow diagram after install with ordered phase links to each group first page and a text alternative', () => {
+  it('renders workflow timeline after install with jump bar, ordered 01-12 skills, worker green dots, and toolbox link', () => {
     const html = readFileSync(join(distDir, 'index.html'), 'utf8');
     const mainMatch = html.match(/<main[\s\S]*?<\/main>/i);
     assert.ok(mainMatch, 'Expected <main> element in index.html');
@@ -223,31 +223,44 @@ describe('Docs site build output', () => {
     assert.match(
       diagramHtml,
       /\baria-label="[^"]+"/i,
-      'Expected workflow diagram to have a text alternative via aria-label',
+      'Expected workflow section to have an aria-label',
     );
 
-    const installEndIdx = mainHtml.indexOf('See the full');
+    const installEndIdx = mainHtml.indexOf('See the full Install guide');
     const diagramIdx = mainHtml.indexOf(diagramHtml);
-    const guidesIdx = mainHtml.indexOf('Guides');
-    assert.ok(installEndIdx !== -1, 'Expected install section on home page');
-    assert.ok(diagramIdx > installEndIdx, 'Expected workflow diagram after install steps');
-    assert.ok(diagramIdx < guidesIdx, 'Expected workflow diagram before Guides');
+    const guidesIdx = mainHtml.indexOf('id="guides"');
+    assert.ok(installEndIdx !== -1, 'Expected install panel link on home page');
+    assert.ok(diagramIdx > installEndIdx, 'Expected workflow section after install steps');
+    assert.ok(diagramIdx < guidesIdx, 'Expected workflow section before Guides');
 
-    const olMatch = diagramHtml.match(/<ol\b[^>]*>[\s\S]*?<\/ol>/i);
-    assert.ok(olMatch, 'Expected semantic <ol> inside workflow diagram');
+    const jumpMatch = diagramHtml.match(/<nav\b[^>]*class="[^"]*jump[^"]*"[^>]*>[\s\S]*?<\/nav>/i);
+    assert.ok(jumpMatch, 'Expected jump bar inside workflow section');
+    for (const anchor of ['#p-shape', '#p-plan', '#p-build', '#p-ship', '#toolbox']) {
+      assert.ok(jumpMatch[0].includes(`href="${anchor}"`), `Expected jump link to ${anchor}`);
+    }
 
-    const sidebar = buildSkillSidebar(skillPagesDir);
-    const phaseLabels = ['Shape', 'Plan', 'Build', 'Review and ship'];
-    const links = [...olMatch[0].matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
-    assert.equal(links.length, 4, 'Expected 4 phase links in workflow diagram');
+    const catalog = buildSiteCatalog({ skillPagesDir });
+    const workflowSkills = catalog.skills.filter((s) => s.group !== 'Toolbox');
+    const toolboxSkills = catalog.skills.filter((s) => s.group === 'Toolbox');
+    const rowMatches = [...diagramHtml.matchAll(/<a\b[^>]*class="[^"]*\btl\b[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
+    assert.equal(rowMatches.length, workflowSkills.length, 'Expected 12 ordered workflow skill rows');
 
-    phaseLabels.forEach((label, index) => {
-      const group = sidebar.find((entry) => entry.label === label);
-      assert.ok(group && group.items.length > 0, `Expected sidebar group "${label}" to have at least one page`);
-      const expectedHref = `/${group.items[0].slug}/`;
-      assert.equal(links[index][1], expectedHref, `Expected ${label} phase to link to ${expectedHref}`);
-      assert.equal(links[index][2].trim(), label, `Expected phase ${index + 1} label to be "${label}"`);
+    workflowSkills.forEach((skill, index) => {
+      const [, href, innerHtml] = rowMatches[index];
+      assert.equal(href, skill.href, `Expected workflow row ${index + 1} to link to ${skill.href}`);
+      assert.ok(innerHtml.includes(skill.leverNumber), `Expected lever number ${skill.leverNumber} on ${skill.slug}`);
+      assert.ok(innerHtml.includes(skill.slug), `Expected slug ${skill.slug} in workflow row`);
+      if (skill.isWorker) {
+        assert.match(innerHtml, /class="[^"]*\bdot\s+on\b[^"]*"/, `Expected green worker dot on ${skill.slug}`);
+      } else {
+        assert.doesNotMatch(innerHtml, /class="[^"]*\bdot\s+on\b[^"]*"/, `Expected non-worker dot on ${skill.slug}`);
+      }
     });
+
+    assert.ok(
+      diagramHtml.includes(`Toolbox · ${toolboxSkills.length} more skills`),
+      'Expected Toolbox legend link with dynamic skill count',
+    );
   });
 
   it('includes every local image referenced by a built guide page in dist', () => {
@@ -278,7 +291,7 @@ describe('Docs site build output', () => {
     assert.ok(checkedImages > 0, 'Expected at least one local image in built guide pages');
   });
 
-  it('links patch files on GitHub and lists changed file counts on patched skill pages', () => {
+  it('links patch files on GitHub and lists styled diff counts on patched skill pages', () => {
     const patchedSkills = [
       'codebase-design',
       'implement',
@@ -289,9 +302,61 @@ describe('Docs site build output', () => {
 
     for (const skill of patchedSkills) {
       const html = readFileSync(join(distDir, 'skills', skill, 'index.html'), 'utf8');
+      const sourceMatch = html.match(/<section\b[^>]*class="[^"]*skill-source-section[^"]*"[^>]*>[\s\S]*?<\/section>/i);
+      assert.ok(sourceMatch, `Expected source section on ${skill}`);
       const expectedHref = `https://github.com/veqzo/signalbox/blob/main/plugin/skills/_patches/${skill}.patch`;
-      assert.ok(html.includes(expectedHref), `Expected ${skill} page to link ${expectedHref}`);
-      assert.match(html, /\+\d+\/-\d+/, `Expected ${skill} page to show +added/-removed counts`);
+      assert.ok(sourceMatch[0].includes(expectedHref), `Expected ${skill} page to link ${expectedHref}`);
+      assert.match(sourceMatch[0], /class="[^"]*\badd\b[^"]*"[^>]*>\+\d+/, `Expected +added count on ${skill}`);
+      assert.match(sourceMatch[0], /class="[^"]*\bdel\b[^"]*"[^>]*>[−-]\d+/, `Expected -removed count on ${skill}`);
     }
+  });
+
+  it('enforces dark mode only, DESIGN.md tokens, and self-hosted Geist fonts with zero external font links', async () => {
+    const { readdirSync } = await import('node:fs');
+    for (const relPath of [
+      'index.html',
+      join('install', 'index.html'),
+      join('skills', 'implement-spec', 'index.html'),
+      join('guides', 'workflow', 'index.html'),
+    ]) {
+      const html = readFileSync(join(distDir, relPath), 'utf8');
+      assert.match(html, /<html[^>]*\bdata-theme="dark"/i, `Expected data-theme="dark" on ${relPath}`);
+      assert.doesNotMatch(html, /starlight-theme-select/i, `Expected no theme toggle on ${relPath}`);
+      assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com/i, `Expected no external font host on ${relPath}`);
+    }
+
+    const astroDir = join(distDir, '_astro');
+    const astroFiles = readdirSync(astroDir);
+    assert.ok(astroFiles.some((f) => /geist.*\.woff2$/i.test(f)), 'Expected self-hosted Geist .woff2 in dist/_astro');
+    assert.ok(astroFiles.some((f) => /geist-mono.*\.woff2$/i.test(f)), 'Expected self-hosted Geist Mono .woff2 in dist/_astro');
+
+    const bundledCss = astroFiles
+      .filter((f) => f.endsWith('.css'))
+      .map((f) => readFileSync(join(astroDir, f), 'utf8'))
+      .join('\n');
+    assert.doesNotMatch(bundledCss, /fonts\.googleapis\.com|fonts\.gstatic\.com/i, 'Expected no external font URLs in CSS');
+    assert.match(bundledCss, /color-scheme:\s*dark/i, 'Expected color-scheme: dark in bundled CSS');
+    assert.match(bundledCss, /#08090a/i, 'Expected --ground token #08090a in bundled CSS');
+    assert.match(bundledCss, /#8ee6b0/i, 'Expected --signal token #8ee6b0 in bundled CSS');
+    assert.match(bundledCss, /prefers-reduced-motion:\s*reduce/i, 'Expected reduced-motion rules in bundled CSS');
+  });
+
+  it('renders skill breadcrumbs, fact box metadata, On this page links, and Previous/Next pager', () => {
+    const implHtml = readFileSync(join(distDir, 'skills', 'implement-spec', 'index.html'), 'utf8');
+    assert.match(implHtml, /class="sb-crumb"[\s\S]*?Skills[\s\S]*?Build[\s\S]*?05/);
+    assert.match(implHtml, /class="skill-fact-box[^"]*"[\s\S]*?Build · 05/);
+    assert.match(implHtml, /<dt>Runner<\/dt>\s*<dd><span class="dot"[^>]*><\/span>Main session<\/dd>/);
+    assert.match(implHtml, /<dt>Provider<\/dt>\s*<dd>Claude and agy<\/dd>/);
+    assert.match(implHtml, /<dt>Trigger<\/dt>\s*<dd>User only<\/dd>/);
+    assert.match(implHtml, /<dt>Command<\/dt>\s*<dd><code>\/implement-spec<\/code><\/dd>/);
+    assert.match(implHtml, /<dt>Source<\/dt>\s*<dd>Upstream, patched<\/dd>/);
+    assert.match(implHtml, /On this page[\s\S]*?#what-it-does[\s\S]*?#source-and-patch/);
+    assert.match(implHtml, /class="sb-pager[\s\S]*?Plan 04[\s\S]*?to-tickets[\s\S]*?Build 06[\s\S]*?implement/);
+
+    const tddHtml = readFileSync(join(distDir, 'skills', 'tdd', 'index.html'), 'utf8');
+    assert.match(tddHtml, /<dt>Runner<\/dt>\s*<dd><span class="dot on"[^>]*><\/span>Paseo worker<\/dd>/);
+
+    const shipHtml = readFileSync(join(distDir, 'skills', 'ship', 'index.html'), 'utf8');
+    assert.match(shipHtml, /<dt>Source<\/dt>\s*<dd>Own skill<\/dd>/);
   });
 });

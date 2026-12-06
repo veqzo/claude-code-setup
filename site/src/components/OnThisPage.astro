@@ -1,0 +1,29 @@
+---
+interface TocHeading {
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  headings: TocHeading[];
+}
+
+const { headings } = Astro.props;
+---
+
+{
+  headings.length > 0 && (
+    <nav class="sb-toc" aria-label="On this page" data-scroll-spy>
+      <span class="sb-toc-h">On this page</span>
+      <span class="sb-toc-mark" aria-hidden="true" />
+      {headings.map((item) => (
+        <a href={`#${item.slug}`}>{item.text}</a>
+      ))}
+    </nav>
+  )
+}
+
+<script>
+  import { initScrollSpy } from '../lib/scroll-spy.mjs';
+  initScrollSpy('[data-scroll-spy]');
+</script>

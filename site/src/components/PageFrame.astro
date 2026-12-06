@@ -1,0 +1,70 @@
+---
+import IconSvg from './IconSvg.astro';
+import SidebarContent from './SidebarContent.astro';
+
+const { entry, hasSidebar } = Astro.locals.starlightRoute;
+const isHome = entry?.id === 'index' || entry?.id === '';
+const shellClass = isHome ? 'sb-home-shell' : hasSidebar ? 'sb-docs-shell' : 'sb-simple-shell';
+---
+
+<div class="sb-page">
+  <header class:list={['sb-header', { full: !isHome }]}>
+    <slot name="header" />
+  </header>
+
+  {
+    hasSidebar && !isHome ? (
+      <div class={shellClass}>
+        <nav class="sb-side" aria-label="Main">
+          <slot name="sidebar" />
+        </nav>
+        <div class="sb-main-frame">
+          <slot />
+        </div>
+      </div>
+    ) : (
+      <div class={shellClass}>
+        <slot />
+      </div>
+    )
+  }
+
+  <dialog class="sb-drawer" id="sb-drawer" aria-label="Site menu">
+    <div class="sb-drawer-h">
+      <a class="sb-brand" href="/">signalbox</a>
+      <button type="button" class="sb-btn" data-drawer-close aria-label="Close menu" autofocus>
+        <IconSvg name="close" />
+      </button>
+    </div>
+    <button type="button" class="sb-btn sb-drawer-search" data-open-search>
+      <IconSvg name="search" />
+      <span>Search</span>
+      <kbd data-search-kbd>Ctrl K</kbd>
+    </button>
+    <nav class="sb-side in-drawer" aria-label={isHome ? 'Main' : 'Mobile navigation'}>
+      <SidebarContent currentPath={Astro.url.pathname} inDrawer />
+    </nav>
+  </dialog>
+</div>
+
+<script>
+  const drawer = document.getElementById('sb-drawer');
+  if (drawer instanceof HTMLDialogElement) {
+    document.querySelectorAll('[data-drawer-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!drawer.open) drawer.showModal();
+      });
+    });
+
+    drawer.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target === drawer) {
+        drawer.close();
+        return;
+      }
+      if (target instanceof Element && (target.closest('[data-drawer-close]') || target.closest('a[href]'))) {
+        drawer.close();
+      }
+    });
+  }
+</script>

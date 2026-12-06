@@ -1,31 +1,40 @@
 ---
 import '@astrojs/starlight/style/markdown.css';
+import PageTocPanel from './PageTocPanel.astro';
 import SkillFactBox from './SkillFactBox.astro';
 import SkillSourceSection from './SkillSourceSection.astro';
 
 const { entry } = Astro.locals.starlightRoute;
-const isSkillPage = entry.id.startsWith('skills/') && entry.data.group;
+const entryId = entry?.id ?? '';
+const isHome = entryId === 'index' || entryId === '';
+const isSkillPage = entryId.startsWith('skills/') && Boolean(entry.data.group);
+const isDocWithToc = !isHome && !isSkillPage && entryId !== '404';
 ---
 
-<div class="sl-markdown-content">
-  {
-    isSkillPage && (
-      <SkillFactBox
-        skillId={entry.id}
-        data={{
-          group: entry.data.group,
-          runner: entry.data.runner,
-          provider: entry.data.provider,
-          trigger: entry.data.trigger,
-          upstream: entry.data.upstream,
-        }}
-      />
-    )
-  }
-  <slot />
-  {
-    isSkillPage && entry.data.upstream && (
-      <SkillSourceSection skillId={entry.id} upstream={entry.data.upstream} />
-    )
-  }
-</div>
+{
+  isHome ? (
+    <slot />
+  ) : (
+    <>
+      {isSkillPage && (
+        <SkillFactBox
+          skillId={entryId}
+          data={{
+            group: entry.data.group,
+            runner: entry.data.runner,
+            provider: entry.data.provider,
+            trigger: entry.data.trigger,
+            upstream: entry.data.upstream,
+          }}
+        />
+      )}
+      {isDocWithToc && <PageTocPanel />}
+      <article class="sb-doc-body sl-markdown-content">
+        <slot />
+        {isSkillPage && entry.data.upstream && (
+          <SkillSourceSection skillId={entryId} upstream={entry.data.upstream} />
+        )}
+      </article>
+    </>
+  )
+}

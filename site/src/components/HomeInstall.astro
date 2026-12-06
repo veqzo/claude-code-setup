@@ -1,0 +1,62 @@
+---
+import IconSvg from './IconSvg.astro';
+
+const WIZARD_PROMPT =
+  'Read https://raw.githubusercontent.com/veqzo/signalbox/main/INSTALL.md and follow it to set up my machine.';
+const PLUGIN_COMMANDS =
+  'claude plugin marketplace add veqzo/signalbox\nclaude plugin install signalbox@veqzo';
+---
+
+<section class="panel rise" style="--d:320ms" id="install" aria-labelledby="install-h">
+  <div class="panel-h">
+    <span id="install-h">Install</span>
+    <span class="mono">2 ways</span>
+  </div>
+
+  <div class="row">
+    <span class="ib"><IconSvg name="terminal" /></span>
+    <b>Install wizard</b>
+    <div class="row-code">
+      <pre>{WIZARD_PROMPT}</pre>
+    </div>
+    <button type="button" class="sb-btn" data-copy={WIZARD_PROMPT}>Copy</button>
+  </div>
+
+  <div class="row">
+    <span class="ib"><IconSvg name="package" /></span>
+    <b>Plugin only</b>
+    <div class="row-code">
+      <pre>{PLUGIN_COMMANDS}</pre>
+    </div>
+    <button type="button" class="sb-btn" data-copy={PLUGIN_COMMANDS}>Copy</button>
+  </div>
+
+  <div class="panel-foot">
+    <a href="/install/">
+      See the full Install guide
+      <IconSvg name="arrow-right" />
+    </a>
+    <span class="sr-only" aria-live="polite" data-copy-live></span>
+  </div>
+</section>
+
+<script>
+  const live = document.querySelector('[data-copy-live]');
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+    let resetTimer: number | undefined;
+    button.addEventListener('click', async () => {
+      const value = button.dataset.copy ?? '';
+      try {
+        await navigator.clipboard?.writeText(value);
+      } catch {
+        // Clipboard permission can be unavailable in restricted contexts.
+      }
+      button.textContent = 'Copied';
+      if (live) live.textContent = 'Copied command to clipboard.';
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        button.textContent = 'Copy';
+      }, 1600);
+    });
+  });
+</script>

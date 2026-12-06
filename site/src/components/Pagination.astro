@@ -1,0 +1,37 @@
+---
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
+import { buildSiteCatalog, getPaginationMeta } from '../lib/site-catalog.mjs';
+
+const { dir, pagination } = Astro.locals.starlightRoute;
+const { prev, next } = pagination;
+
+const { skillPagesDir } = resolveRepoPaths(import.meta.url);
+const catalog = buildSiteCatalog({ skillPagesDir });
+
+const prevMeta = prev ? getPaginationMeta(catalog, prev.href) : null;
+const nextMeta = next ? getPaginationMeta(catalog, next.href) : null;
+
+const formatMeta = (meta: { group: string; leverNumber: string | null } | null) => {
+  if (!meta) return '';
+  return meta.leverNumber ? `${meta.group} ${meta.leverNumber}` : meta.group;
+};
+---
+
+{
+  (prev || next) && (
+    <nav class="sb-pager print:hidden" aria-label="Previous and next" dir={dir}>
+      {prev && (
+        <a href={prev.href} rel="prev">
+          <small>← Previous · {formatMeta(prevMeta)}</small>
+          {prev.label}
+        </a>
+      )}
+      {next && (
+        <a class="sb-pager-next" href={next.href} rel="next">
+          <small>Next · {formatMeta(nextMeta)} →</small>
+          {next.label}
+        </a>
+      )}
+    </nav>
+  )
+}

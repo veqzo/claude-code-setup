@@ -1,5 +1,5 @@
 ---
-import { fileURLToPath } from 'node:url';
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
 import { getSkillSourceSection, loadUpstreamMap } from '../lib/upstream-skills.mjs';
 
 interface Props {
@@ -8,8 +8,8 @@ interface Props {
 }
 
 const { skillId, upstream } = Astro.props;
-const skillName = skillId.replace(/^skills\//, '');
-const skillsDir = fileURLToPath(new URL('../../../plugin/skills', import.meta.url));
+const skillName = skillId.replace(/^skills\//, '').replace(/\.(md|mdx)$/i, '');
+const { skillsDir } = resolveRepoPaths(import.meta.url);
 const section = getSkillSourceSection(loadUpstreamMap(skillsDir), skillName, upstream);
 ---
 
@@ -17,48 +17,82 @@ const section = getSkillSourceSection(loadUpstreamMap(skillsDir), skillName, ups
   section && (
     <section class="skill-source-section" aria-labelledby="source-and-patch">
       <h2 id="source-and-patch">Source and patch</h2>
-      <ul>
-        <li>
-          <strong>Source:</strong>{' '}
-          <a href={section.repoUrl} target="_blank" rel="noreferrer">
-            {section.repo}
-          </a>
-          {section.upstreamPath && (
-            <>
-              {' '}
-              (<code>{section.upstreamPath}</code>)
-            </>
-          )}
-        </li>
-        {section.commit && (
-          <li>
-            <strong>Pinned commit:</strong> <code>{section.shortCommit}</code>
-          </li>
-        )}
-        <li>
-          <strong>Patch status:</strong>{' '}
-          {section.patch && section.patchUrl ? (
-            <>
-              Local patch:{' '}
-              <a href={section.patchUrl} target="_blank" rel="noreferrer">
-                <code>{section.patch}</code>
+      <div class="panel src not-content">
+        <div class="tl">
+          <div class="when">Upstream</div>
+          <div class="spine">
+            <span class="dot" aria-hidden="true" />
+          </div>
+          <div>
+            <h3>
+              <a href={section.repoUrl} target="_blank" rel="noreferrer">
+                {section.repo}
               </a>
-            </>
-          ) : (
-            section.patchLabel
-          )}
-          {section.changes && <> — {section.changes}</>}
-          {section.patchFiles.length > 0 && (
-            <ul>
-              {section.patchFiles.map((entry) => (
-                <li>
-                  <code>{entry.file}</code> (+{entry.added}/-{entry.removed})
-                </li>
-              ))}
-            </ul>
-          )}
-        </li>
-      </ul>
+            </h3>
+            <p>
+              {section.upstreamPath && <code>{section.upstreamPath}</code>}
+              {section.shortCommit && (
+                <>
+                  {section.upstreamPath ? ' at ' : 'Commit '}
+                  <code>{section.shortCommit}</code>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div class="tl">
+          <div class="when">{section.patch ? 'Local patch' : section.patched ? 'Local changes' : 'Patch status'}</div>
+          <div class="spine">
+            <span class="dot" aria-hidden="true" />
+          </div>
+          <div>
+            {section.patch && section.patchUrl ? (
+              <>
+                <h3>
+                  <a href={section.patchUrl} target="_blank" rel="noreferrer">
+                    {section.patch}
+                  </a>
+                </h3>
+                {section.patchFiles.length > 0 && (
+                  <div class="src-files">
+                    {section.patchFiles.map((entry) => (
+                      <span>
+                        <code>{entry.file}</code>{' '}
+                        <span class="mono add">+{entry.added}</span>{' '}
+                        <span class="mono del">−{entry.removed}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : section.patched ? (
+              <>
+                <h3>Local changes</h3>
+                <p>{section.changes ?? 'Modified copy (see THIRD_PARTY_NOTICES.md)'}</p>
+              </>
+            ) : (
+              <>
+                <h3>Unpatched</h3>
+                <p>Matches upstream{section.shortCommit ? <> at <code>{section.shortCommit}</code></> : ''}</p>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div class="tl">
+          <div class="when">Shipped</div>
+          <div class="spine">
+            <span class="dot on" aria-hidden="true" />
+          </div>
+          <div>
+            <h3>signalbox plugin</h3>
+            <p>
+              Installed with <code>signalbox@veqzo</code>
+            </p>
+          </div>
+        </div>
+      </div>
     </section>
   )
 }

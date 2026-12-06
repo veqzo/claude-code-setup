@@ -1,0 +1,16 @@
+---
+import OnThisPage from './OnThisPage.astro';
+
+const rawItems = Astro.locals.starlightRoute.toc?.items ?? [];
+const headings = rawItems
+  .filter((item) => item.slug && item.slug !== '_top' && item.depth <= 2)
+  .map((item) => ({ slug: item.slug, text: item.text }));
+---
+
+{
+  headings.length > 0 && (
+    <aside class="sb-facts panel sb-toc-only" aria-label="On this page" data-pagefind-ignore>
+      <OnThisPage headings={headings} />
+    </aside>
+  )
+}

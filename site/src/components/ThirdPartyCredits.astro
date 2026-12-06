@@ -1,24 +1,23 @@
 ---
-import { fileURLToPath } from 'node:url';
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
 import { loadThirdPartyCredits } from '../lib/upstream-skills.mjs';
 
-const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
+const { repoRoot } = resolveRepoPaths(import.meta.url);
 const credits = loadThirdPartyCredits(repoRoot);
 ---
 
-<section class="third-party-credits" aria-labelledby="credits">
-  <h2 id="credits">Credits</h2>
-  <p>Signalbox builds on and vendors work from these open-source projects:</p>
-  <ul>
+<section class="sb-home-footer-in third-party-credits" aria-labelledby="credits">
+  <span>signalbox · MIT · not affiliated with Anthropic, Google or Paseo</span>
+  <span id="credits">
+    Credits:{' '}
     {
-      credits.map((credit) => (
-        <li>
-          <a href={credit.url} target="_blank" rel="noreferrer">
-            {credit.label}
-          </a>
+      credits.map((credit, index) => (
+        <>
+          <a href={credit.url} target="_blank" rel="noreferrer">{credit.label}</a>
           {credit.license && <> ({credit.license})</>}
-        </li>
+          {index < credits.length - 1 ? ', ' : ''}
+        </>
       ))
     }
-  </ul>
+  </span>
 </section>

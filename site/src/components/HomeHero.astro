@@ -1,0 +1,92 @@
+---
+import { resolveRepoPaths } from '../lib/repo-paths.mjs';
+import { buildSiteCatalog } from '../lib/site-catalog.mjs';
+import IconSvg from './IconSvg.astro';
+
+const { skillPagesDir } = resolveRepoPaths(import.meta.url);
+const catalog = buildSiteCatalog({ skillPagesDir });
+---
+
+<section class="hero" aria-labelledby="_top">
+  <svg class="art" viewBox="0 0 560 440" aria-hidden="true">
+    <g class="art-tracks">
+      <path d="M20 170 H220 C260 170 260 90 300 90 H420 C460 90 460 170 500 170" />
+      <path d="M220 170 H500" />
+      <path d="M220 170 C260 170 260 250 300 250 H420 C460 250 460 170 500 170" />
+      <path d="M500 170 H545" />
+      <path class="art-buffer" d="M545 160 V180" />
+      <path d="M120 170 V440" stroke-dasharray="2 4" />
+    </g>
+
+    <circle class="art-node" cx="120" cy="170" r="4" />
+    <circle class="art-node" cx="220" cy="170" r="3" />
+    <path
+      id="sb-track-1"
+      d="M220 170 C260 170 260 90 300 90 H420 C460 90 460 170 500 170"
+      fill="none"
+      stroke="none"
+    />
+    <path id="sb-track-2" d="M220 170 H500" fill="none" stroke="none" />
+
+    <g class="moving">
+      <circle class="art-worker" r="3.5">
+        <animateMotion
+          dur="6s"
+          repeatCount="indefinite"
+          keyPoints="0;1"
+          keyTimes="0;1"
+          calcMode="spline"
+          keySplines="0.16 1 0.3 1"
+        >
+          <mpath href="#sb-track-1" />
+        </animateMotion>
+      </circle>
+      <circle class="art-worker" r="3.5">
+        <animateMotion
+          dur="6s"
+          begin="1.8s"
+          repeatCount="indefinite"
+          keyPoints="0;1"
+          keyTimes="0;1"
+          calcMode="spline"
+          keySplines="0.16 1 0.3 1"
+        >
+          <mpath href="#sb-track-2" />
+        </animateMotion>
+      </circle>
+    </g>
+
+    <g class="still">
+      <circle class="art-worker" cx="372" cy="90" r="3.5" />
+      <circle class="art-worker" cx="342" cy="170" r="3.5" />
+    </g>
+
+    <circle class="art-blocked" cx="300" cy="250" r="3.5" />
+    <circle class="art-node" cx="500" cy="170" r="3" />
+
+    <g class="art-labels">
+      <text x="300" y="76">#12 claude</text>
+      <text x="300" y="156">#13 agy</text>
+      <text x="300" y="272">#19 blocked</text>
+      <text x="484" y="196">review</text>
+    </g>
+  </svg>
+
+  <h1 id="_top" class="word rise" style="--d:0ms">signalbox</h1>
+  <p class="role rise" style="--d:80ms">Run Claude Code and agy as one team.</p>
+  <p class="pitch rise" style="--d:160ms">
+    Specs and tickets in GitHub Issues, parallel workers in Paseo, guards in every agent. My own setup,
+    published as a plugin with {catalog.skills.length} skills.
+  </p>
+  <span class="draft"><span class="dot hollow" aria-hidden="true"></span>Draft tagline · not approved</span>
+  <div class="cta rise" style="--d:240ms">
+    <a class="sb-btn white lg" href="#install">
+      <IconSvg name="arrow-down" />
+      Install
+    </a>
+    <a class="sb-btn lg" href="#workflow">
+      <IconSvg name="pulse" />
+      Read the workflow
+    </a>
+  </div>
+</section>
