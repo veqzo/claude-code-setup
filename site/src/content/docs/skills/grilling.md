@@ -19,16 +19,14 @@ The agent looks up facts from the codebase or environment itself instead of aski
 
 Use `grilling` when you want to stress-test a plan, design, or idea without creating glossary or ADR files. Invoke it directly with `/grilling`, or let the model start it when you ask to grill a decision.
 
-Use `/skills/grill-with-docs/` instead when you want the interview to write `GLOSSARY.md` and `docs/adr/`.
+Use [grill-with-docs](/skills/grill-with-docs/) instead when you want the interview to write `GLOSSARY.md` and `docs/adr/`.
 
 ## Where it fits
 
-`grilling` sits in the Shape stage of the workflow, alongside `/skills/grill-with-docs/`.
+`grilling` sits in the Shape stage of the workflow, alongside [grill-with-docs](/skills/grill-with-docs/).
 
-- **Before:** start from a rough idea or an existing repo configured with `/skills/setup-matt-pocock-skills/`.
-- **After:** run `/skills/to-spec/` when you are ready to turn the agreed plan into a spec issue.
-
-This is an upstream skill from `mattpocock/skills` (`skills/productivity/grilling`), with no local patch.
+- **Before:** start from a rough idea or an existing repo configured with [setup-matt-pocock-skills](/skills/setup-matt-pocock-skills/).
+- **After:** run [to-spec](/skills/to-spec/) when you are ready to turn the agreed plan into a spec issue.
 
 ## Why it is in my setup
 

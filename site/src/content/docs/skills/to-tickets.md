@@ -23,10 +23,8 @@ Run `/to-tickets` after a spec issue is published and ready to break into builda
 
 `to-tickets` is the second step of the Plan stage.
 
-- **Before:** write the spec issue with `/skills/to-spec/` (using tracker settings from `/skills/setup-matt-pocock-skills/`).
-- **After:** run `/skills/implement-spec/` to build the frontier tickets in parallel with Paseo workers, or `/skills/implement/` to build one ticket in the main session.
-
-This is an upstream skill from `mattpocock/skills` (`skills/engineering/to-tickets`), with no local patch.
+- **Before:** write the spec issue with [to-spec](/skills/to-spec/) (using tracker settings from [setup-matt-pocock-skills](/skills/setup-matt-pocock-skills/)).
+- **After:** run [implement-spec](/skills/implement-spec/) to build the frontier tickets in parallel with Paseo workers, or [implement](/skills/implement/) to build one ticket in the main session.
 
 ## Why it is in my setup
 

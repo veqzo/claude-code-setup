@@ -23,10 +23,8 @@ Run `/to-spec` right after you finish shaping a feature and agree on the design.
 
 `to-spec` is the first step of the Plan stage.
 
-- **Before:** shape the idea with `/skills/grill-with-docs/` or `/skills/grilling/` (and make sure `/skills/setup-matt-pocock-skills/` has configured the repo).
-- **After:** run `/skills/to-tickets/` to split the spec issue into vertical-slice tickets.
-
-This is an upstream skill from `mattpocock/skills` (`skills/engineering/to-spec`), with no local patch.
+- **Before:** shape the idea with [grill-with-docs](/skills/grill-with-docs/) or [grilling](/skills/grilling/) (and make sure [setup-matt-pocock-skills](/skills/setup-matt-pocock-skills/) has configured the repo).
+- **After:** run [to-tickets](/skills/to-tickets/) to split the spec issue into vertical-slice tickets.
 
 ## Why it is in my setup
 
