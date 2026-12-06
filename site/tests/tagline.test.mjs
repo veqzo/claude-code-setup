@@ -16,7 +16,11 @@ describe('tagline', () => {
     assert.ok(readme.includes(TAGLINE_PITCH), `README.md must contain the tagline pitch: ${TAGLINE_PITCH}`);
   });
 
+  it('has no draft marker in README.md', () => {
+    assert.ok(!/draft tagline/i.test(readme), 'README.md must not mark the tagline as a draft');
+  });
+
   it('is the description of the home page', () => {
-    assert.ok(homePage.includes(TAGLINE), `index.mdx description must contain the tagline: ${TAGLINE}`);
+    assert.ok(homePage.includes(`description: "${TAGLINE}"`), `index.mdx description must be the tagline: ${TAGLINE}`);
   });
 });

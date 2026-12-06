@@ -41,10 +41,6 @@
   max-width: var(--pitch-measure);
 }
 
-.hero .draft {
-  margin-top: var(--space-4);
-}
-
 .cta {
   display: flex;
   gap: var(--gap-cmd);
