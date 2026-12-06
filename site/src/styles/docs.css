@@ -458,7 +458,7 @@
 
 .sb-filter:focus-within {
   outline: var(--focus-ring-w) solid var(--signal);
-  outline-offset: var(--focus-offset);
+  outline-offset: calc(-1 * var(--focus-ring-w));
 }
 
 .sb-filter input::-webkit-search-cancel-button {

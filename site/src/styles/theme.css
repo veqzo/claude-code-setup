@@ -13,7 +13,6 @@ html {
   font-size: var(--text-body);
   line-height: var(--text-body-lh);
   -webkit-font-smoothing: antialiased;
-  caret-color: var(--signal);
   scrollbar-color: var(--line-strong) transparent;
   scrollbar-width: thin;
 }
