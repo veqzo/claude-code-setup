@@ -25,8 +25,4 @@ Run `/triage` when new issues or external PRs arrive and need sorting, verificat
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `triage` to verify incoming issues and external PRs before labeling them `ready-for-agent` so workers only receive checked, well-scoped briefs.
+I use `triage` to check incoming issues and external pull requests before I label them `ready-for-agent`. So workers only get briefs that someone has checked and that have a clear scope.

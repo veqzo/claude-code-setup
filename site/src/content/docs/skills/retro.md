@@ -28,8 +28,4 @@ Run `/retro` at the end of a session when an agent struggled to find files, hit 
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `retro` so recurring friction turns into lint rules, navigation pointers, or CI checks instead of growing `CLAUDE.md` with prose warnings.
+I use `retro` so that a problem that comes back turns into a lint rule, a navigation pointer or a CI check. Without it, each problem adds one more warning to `CLAUDE.md`, and the file only grows.

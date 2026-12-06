@@ -21,8 +21,4 @@ Use `apple-design` when building or refining web UI interactions that involve ge
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I include `apple-design` so agents build gesture-driven web UI with interruptible springs and instant feedback instead of fixed CSS transitions.
+I use `apple-design` so that agents build gesture-driven web UI with interruptible springs and instant feedback. Without it, they fall back to fixed CSS transitions that feel stiff.

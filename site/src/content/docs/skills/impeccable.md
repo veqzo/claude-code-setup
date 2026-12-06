@@ -21,8 +21,4 @@ Use `impeccable` when building, critiquing, auditing, or polishing a web interfa
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `impeccable` so UI work follows `DESIGN.md`, avoids generic AI layout habits, and gets a structured critique and polish pass before shipping.
+I use `impeccable` so that UI work follows `DESIGN.md` and avoids the usual AI layout habits. Before I ship a UI, it gives the work a structured critique and a polish pass.

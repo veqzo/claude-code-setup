@@ -1,5 +1,5 @@
 /**
- * The draft tagline, in one place. The home page shows the role and the pitch
+ * The tagline, in one place. The home page shows the role and the pitch
  * on two lines, llms.txt shows them on one line, and README.md must repeat both
  * parts word for word (tests/tagline.test.mjs checks this).
  */

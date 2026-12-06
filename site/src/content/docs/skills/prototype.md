@@ -29,8 +29,4 @@ Use `prototype` when a state machine is hard to reason about on paper or when yo
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `prototype` to test risky UI or state-model ideas in throwaway code so experimental code never leaks onto `main`.
+I use `prototype` to test a risky UI or state-model idea in throwaway code. The prototype goes to its own branch, so experimental code never gets onto `main`. Only the decision that it proves goes into the real code.

@@ -25,8 +25,4 @@ Use `codebase-design` when designing a new module interface, deciding where to p
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I keep `codebase-design` so agents use one exact vocabulary for modules and seams instead of drifting between "service", "component", and "API".
+I use `codebase-design` so that agents use one exact set of words for modules and seams. Without it, the same thing is a "service" in one place, a "component" in the next and an "API" after that.

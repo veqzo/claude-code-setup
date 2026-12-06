@@ -25,8 +25,4 @@ Run `/improve-codebase-architecture` when a subsystem feels fragmented, hard to 
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `improve-codebase-architecture` to spot shallow wrappers in active code areas and evaluate deepening options visually before writing any code.
+I use `improve-codebase-architecture` to find shallow wrappers in the parts of the code that change often. I compare the options to make them deeper in a visual form, before anyone writes code.

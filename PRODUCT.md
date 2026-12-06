@@ -41,8 +41,8 @@ The **Docs site** at docs.veqzo.dev explains the workflow, the 26 skills, the ag
 - `llms.txt` at the site root. Site search. Responsive layout.
 - Dark mode only. No light theme and no theme toggle (owner decision, 2026-12-06).
 - English only.
-- Terms follow `GLOSSARY.md`: **Docs site**, **Skill page**, **Upstream skill**.
-- Undecided: the final tagline and the "Why it is in my setup" texts. They are drafts until the owner approves them.
+- Terms follow `GLOSSARY.md`: **Docs site**, **Skill page**, **Upstream skill**, **Guard**.
+- The owner approved the tagline and every "Why it is in my setup" text (#22). That section uses the owner's voice in the first person. A new Skill page marks its text as a draft until the owner approves it.
 
 ## Brand Commitments
 

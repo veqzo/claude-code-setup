@@ -21,8 +21,4 @@ Use `writing-for-agents` when creating or editing a skill, updating `AGENTS.md` 
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I keep `writing-for-agents` so skills and `CLAUDE.md` stay concise, use positive instructions, and disclose detail behind pointers instead of bloating always-loaded context.
+I use `writing-for-agents` so that skills and `CLAUDE.md` stay short and give positive instructions. Details go behind pointers, so the context that loads every time stays small.
