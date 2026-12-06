@@ -33,4 +33,18 @@ describe('parseGuideMarkdown', () => {
     assert.match(body, /\[readme\]\(https:\/\/github\.com\/veqzo\/signalbox#readme\)/);
     assert.match(body, /\[skills\]\(https:\/\/github\.com\/veqzo\/signalbox\/tree\/main\/plugin\/skills\)/);
   });
+
+  it('rewrites relative assets/ references in HTML img src and Markdown image syntax', () => {
+    const raw = [
+      '# Bash Guard',
+      '',
+      '<img src="assets/guard-demo.svg" alt="demo">',
+      '![track](assets/track-panel.svg)',
+    ].join('\n');
+
+    const { body } = parseGuideMarkdown(raw, 'bash-guard');
+
+    assert.match(body, /src="\/assets\/guard-demo\.svg"/);
+    assert.match(body, /!\[track\]\(\/assets\/track-panel\.svg\)/);
+  });
 });

@@ -1,6 +1,46 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+const PATCH_BLOB_BASE = 'https://github.com/veqzo/signalbox/blob/main/plugin/skills/';
+
+/**
+ * Parse a unified diff into per-file `{ file, added, removed }` line counts.
+ */
+export function parsePatchSummary(patchText) {
+  const files = [];
+  let current = null;
+  let inHunk = false;
+
+  for (const line of patchText.split(/\r?\n/)) {
+    const diffMatch = line.match(/^diff --git a\/(.+?) b\/(.+)$/);
+    if (diffMatch) {
+      current = { file: diffMatch[2], added: 0, removed: 0 };
+      files.push(current);
+      inHunk = false;
+      continue;
+    }
+    if (!current) continue;
+
+    if (line.startsWith('@@ ')) {
+      inHunk = true;
+      continue;
+    }
+    if (!inHunk) {
+      const plusMatch = line.match(/^\+\+\+ b\/(.+)$/);
+      if (plusMatch) current.file = plusMatch[1];
+      continue;
+    }
+
+    if (line.startsWith('+')) {
+      current.added += 1;
+    } else if (line.startsWith('-')) {
+      current.removed += 1;
+    }
+  }
+
+  return files;
+}
+
 /**
  * Parse `plugin/skills/upstream.json` and `plugin/skills/THIRD_PARTY_NOTICES.md`
  * to build a map from skill name to `{ repo, commit, patched, patch }`.
@@ -13,13 +53,20 @@ export function loadUpstreamMap(skillsDir) {
     const manifest = JSON.parse(readFileSync(upstreamJsonPath, 'utf8'));
     const repoUrl = manifest.repo ? `https://github.com/${manifest.repo}` : null;
     for (const skill of manifest.skills ?? []) {
+      const patch = skill.patch ?? null;
+      const patchPath = patch ? join(skillsDir, patch) : null;
+      const patchFiles = patchPath && existsSync(patchPath)
+        ? parsePatchSummary(readFileSync(patchPath, 'utf8'))
+        : [];
       map.set(skill.name, {
         repo: manifest.repo,
         repoUrl,
         upstreamPath: skill.path ?? null,
         commit: manifest.commit ?? null,
-        patched: Boolean(skill.patch),
-        patch: skill.patch ?? null,
+        patched: Boolean(patch),
+        patch,
+        patchUrl: patch ? `${PATCH_BLOB_BASE}${patch.replace(/^\.\//, '')}` : null,
+        patchFiles,
         changes: null,
         license: null,
       });
@@ -92,6 +139,8 @@ export function getSkillSourceSection(upstreamMap, skillName, isUpstream) {
     shortCommit: entry.commit ? entry.commit.slice(0, 7) : null,
     patched: entry.patched,
     patch: entry.patch,
+    patchUrl: entry.patchUrl ?? null,
+    patchFiles: entry.patchFiles ?? [],
     patchLabel,
     changes: entry.changes,
   };

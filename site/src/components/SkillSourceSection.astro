@@ -36,8 +36,27 @@ const section = getSkillSourceSection(loadUpstreamMap(skillsDir), skillName, ups
           </li>
         )}
         <li>
-          <strong>Patch status:</strong> {section.patchLabel}
+          <strong>Patch status:</strong>{' '}
+          {section.patch && section.patchUrl ? (
+            <>
+              Local patch:{' '}
+              <a href={section.patchUrl} target="_blank" rel="noreferrer">
+                <code>{section.patch}</code>
+              </a>
+            </>
+          ) : (
+            section.patchLabel
+          )}
           {section.changes && <> — {section.changes}</>}
+          {section.patchFiles.length > 0 && (
+            <ul>
+              {section.patchFiles.map((entry) => (
+                <li>
+                  <code>{entry.file}</code> (+{entry.added}/-{entry.removed})
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       </ul>
     </section>

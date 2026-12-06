@@ -12,8 +12,9 @@ COPY THIRD_PARTY_NOTICES.md ./
 
 RUN npm --prefix site run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.30-alpine AS runtime
 
+COPY site/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/site/dist /usr/share/nginx/html
 
 EXPOSE 8080

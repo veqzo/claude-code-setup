@@ -249,4 +249,49 @@ describe('Docs site build output', () => {
       assert.equal(links[index][2].trim(), label, `Expected phase ${index + 1} label to be "${label}"`);
     });
   });
+
+  it('includes every local image referenced by a built guide page in dist', () => {
+    const guideSlugs = ['workflow', 'paseo', 'bash-guard', 'reference'];
+    let checkedImages = 0;
+
+    for (const slug of guideSlugs) {
+      const guideHtmlPath = join(distDir, 'guides', slug, 'index.html');
+      const html = readFileSync(guideHtmlPath, 'utf8');
+      const imgSrcMatches = [...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)];
+
+      for (const match of imgSrcMatches) {
+        const src = match[1];
+        if (/^(https?:|data:|\/\/)/i.test(src)) continue;
+
+        checkedImages += 1;
+        const resolved = src.startsWith('/')
+          ? join(distDir, src.slice(1))
+          : resolve(dirname(guideHtmlPath), src);
+        assert.equal(
+          existsSync(resolved),
+          true,
+          `Expected image "${src}" referenced in /guides/${slug}/ to exist at ${resolved}`,
+        );
+      }
+    }
+
+    assert.ok(checkedImages > 0, 'Expected at least one local image in built guide pages');
+  });
+
+  it('links patch files on GitHub and lists changed file counts on patched skill pages', () => {
+    const patchedSkills = [
+      'codebase-design',
+      'implement',
+      'implement-spec',
+      'review',
+      'setup-matt-pocock-skills',
+    ];
+
+    for (const skill of patchedSkills) {
+      const html = readFileSync(join(distDir, 'skills', skill, 'index.html'), 'utf8');
+      const expectedHref = `https://github.com/veqzo/signalbox/blob/main/plugin/skills/_patches/${skill}.patch`;
+      assert.ok(html.includes(expectedHref), `Expected ${skill} page to link ${expectedHref}`);
+      assert.match(html, /\+\d+\/-\d+/, `Expected ${skill} page to show +added/-removed counts`);
+    }
+  });
 });

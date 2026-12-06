@@ -7,6 +7,8 @@ const GUIDE_LINK_REWRITES = [
   [/\]\(\.\.\/README\.md(#[^)]*)?\)/g, '](https://github.com/veqzo/signalbox#readme)'],
   [/\]\(\.\.\/(plugin|setup)\/([^)]*)\)/g, '](https://github.com/veqzo/signalbox/tree/main/$1/$2)'],
   [/\]\(\.\.\/(plugin|setup)\)/g, '](https://github.com/veqzo/signalbox/tree/main/$1)'],
+  [/\]\((?:\.\/)?assets\/([^)]+)\)/g, '](/assets/$1)'],
+  [/(\bsrc\s*=\s*)(["'])(?:\.\/)?assets\/([^"']+)\2/gi, '$1$2/assets/$3$2'],
 ];
 
 /**
