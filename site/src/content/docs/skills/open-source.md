@@ -21,4 +21,4 @@ Run `/open-source` before making a private repository public, or when an existin
 
 ## Why it is in my setup
 
-I built `open-source` for the day a repo goes public. It always scans the full git history for secrets first. Then it writes a README that is easy to scan, and every fact in it comes from the code.
+I built `open-source` for the day a repo goes public. It writes a README that is easy to scan, and every fact in it comes from the code. It also scans the full git history for secrets, and it stops before any commit or push when it finds one.
