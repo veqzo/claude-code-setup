@@ -175,4 +175,34 @@ describe('Docs site build output', () => {
       lastIndex = idx;
     }
   });
+
+  it('generates dist/llms.txt listing every page and skill with a one-line summary', () => {
+    const llmsPath = join(distDir, 'llms.txt');
+    assert.equal(existsSync(llmsPath), true, 'Expected site/dist/llms.txt to exist');
+
+    const content = readFileSync(llmsPath, 'utf8');
+    assert.match(content, /^# signalbox\b/m, 'Expected # signalbox heading in llms.txt');
+
+    const shippedSkills = listShippedSkills(skillsDir);
+    const expectedPaths = [
+      '/',
+      '/install/',
+      '/guides/workflow/',
+      '/guides/paseo/',
+      '/guides/bash-guard/',
+      '/guides/reference/',
+      ...shippedSkills.map((skill) => `/skills/${skill}/`),
+    ];
+
+    const lines = content.split(/\r?\n/);
+    for (const pagePath of expectedPaths) {
+      const escaped = pagePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const linePattern = new RegExp(`^- \\[[^\\]]+\\]\\(https://docs\\.veqzo\\.dev${escaped}\\): \\S.+`);
+      const matchingLine = lines.find((line) => linePattern.test(line));
+      assert.ok(
+        matchingLine,
+        `Expected llms.txt to contain a "- [Title](https://docs.veqzo.dev${pagePath}): <summary>" line`,
+      );
+    }
+  });
 });
