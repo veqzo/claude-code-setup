@@ -5,7 +5,7 @@ The words used in signalbox and on its **Docs site**.
 ## Docs site
 
 **Docs site**
-The public website that explains signalbox: its workflow, its skills, its agents and how to install it. It is the readable source of truth for the owner first, and for other developers second.
+The public website that explains signalbox: its workflow, its skills, its agents and how to install it. It is the readable source of truth for the owner, and for other developers.
 _Avoid_: website, documentation (when you mean the site)
 
 **Skill page**
