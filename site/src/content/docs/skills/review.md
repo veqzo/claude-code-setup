@@ -1,10 +1,12 @@
 ---
 title: review
 group: Review and ship
-runner: Paseo worker
+runner: main session
 provider: both
 trigger: model too
 upstream: true
+sidebar:
+  order: 1
 ---
 
 ## What it does

@@ -1,10 +1,12 @@
 ---
 title: implement
 group: Build
-runner: Paseo worker
+runner: main session
 provider: both
 trigger: user only
 upstream: true
+sidebar:
+  order: 2
 ---
 
 ## What it does
