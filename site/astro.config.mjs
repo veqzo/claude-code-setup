@@ -22,9 +22,21 @@ export default defineConfig({
           href: 'https://github.com/veqzo/signalbox',
         },
       ],
+      expressiveCode: {
+        themes: ['github-dark-default'],
+      },
+      customCss: [
+        '@fontsource-variable/geist',
+        '@fontsource-variable/geist-mono',
+        './src/styles/tokens.css',
+        './src/styles/theme.css',
+      ],
       components: {
         Header: './src/components/Header.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',
+        MobileMenuFooter: './src/components/MobileMenuFooter.astro',
+        ThemeProvider: './src/components/ThemeProvider.astro',
+        ThemeSelect: './src/components/ThemeSelect.astro',
       },
       sidebar: [
         { label: 'Install', link: '/install/' },
