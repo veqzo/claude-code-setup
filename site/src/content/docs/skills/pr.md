@@ -5,6 +5,8 @@ runner: main session
 provider: both
 trigger: model too
 upstream: true
+sidebar:
+  order: 2
 ---
 
 ## What it does

@@ -5,6 +5,8 @@ runner: main session
 provider: Claude
 trigger: user only
 upstream: false
+sidebar:
+  order: 3
 ---
 
 ## What it does

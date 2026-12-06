@@ -5,6 +5,8 @@ runner: Paseo worker
 provider: both
 trigger: model too
 upstream: true
+sidebar:
+  order: 3
 ---
 
 ## What it does

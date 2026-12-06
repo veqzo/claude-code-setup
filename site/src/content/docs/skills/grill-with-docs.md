@@ -5,6 +5,8 @@ runner: main session
 provider: both
 trigger: user only
 upstream: true
+sidebar:
+  order: 1
 ---
 
 ## What it does
