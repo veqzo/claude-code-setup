@@ -80,6 +80,13 @@ describe('upstream skills metadata', () => {
     assert.match(apple.patchLabel, /Local changes/);
   });
 
+  it('fails and names the skill when an Upstream skill has no source entry', () => {
+    assert.throws(
+      () => getSkillSourceSection(new Map(), 'ghost-skill', true),
+      /ghost-skill.*upstream: true.*no entry/,
+    );
+  });
+
   it('reflects manifest updates without editing skill pages', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'signalbox-upstream-'));
     try {

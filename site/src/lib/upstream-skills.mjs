@@ -62,7 +62,8 @@ export function loadUpstreamMap(skillsDir) {
 
 /**
  * Map an upstream map entry and `upstream` flag to Source and patch section data.
- * Returns `null` for signalbox-owned skills (`isUpstream === false`) or unknown skills.
+ * Returns `null` for signalbox-owned skills (`isUpstream === false`).
+ * Throws when an Upstream skill has no entry, so the build fails instead of hiding the section.
  */
 export function getSkillSourceSection(upstreamMap, skillName, isUpstream) {
   if (!isUpstream) {
@@ -70,7 +71,10 @@ export function getSkillSourceSection(upstreamMap, skillName, isUpstream) {
   }
   const entry = upstreamMap.get(skillName);
   if (!entry) {
-    return null;
+    throw new Error(
+      `Skill page "${skillName}" has upstream: true, but there is no entry for it in ` +
+        'plugin/skills/upstream.json or plugin/skills/THIRD_PARTY_NOTICES.md.',
+    );
   }
 
   let patchLabel = 'Unpatched (matches upstream)';
