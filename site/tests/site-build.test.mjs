@@ -3,10 +3,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { listShippedSkills } from '../src/lib/skill-parity.mjs';
 
 const testsDir = dirname(fileURLToPath(import.meta.url));
 const siteDir = resolve(testsDir, '..');
+const repoRoot = resolve(siteDir, '..');
 const distDir = join(siteDir, 'dist');
+const skillsDir = join(repoRoot, 'plugin', 'skills');
 
 describe('Docs site build output', () => {
   it('builds static home page with draft tagline and install steps before other content', () => {
@@ -82,6 +85,38 @@ describe('Docs site build output', () => {
         new RegExp(`href="/guides/${guide.slug}/"`, 'i'),
         `Expected sidebar link to /guides/${guide.slug}/`,
       );
+    }
+  });
+
+  it('builds a Skill page with fact box and stub sections for every shipped skill', () => {
+    const shippedSkills = listShippedSkills(skillsDir);
+    assert.equal(shippedSkills.length, 26, 'Expected 26 shipped skills in plugin/skills/');
+
+    for (const skill of shippedSkills) {
+      const builtPath = join(distDir, 'skills', skill, 'index.html');
+      assert.equal(existsSync(builtPath), true, `Expected built skill page at ${builtPath}`);
+
+      const html = readFileSync(builtPath, 'utf8');
+      assert.match(html, /class="skill-fact-box[^"]*"/, `Expected fact box on ${skill}`);
+      for (const heading of ['What it does', 'When to use it', 'Where it fits', 'Why it is in my setup']) {
+        assert.ok(html.includes(heading), `Expected "${heading}" section on ${skill}`);
+      }
+    }
+  });
+
+  it('orders sidebar groups as Shape, Plan, Build, Review and ship, Toolbox, then Guides', () => {
+    const indexHtml = readFileSync(join(distDir, 'index.html'), 'utf8');
+    const sidebarMatch = indexHtml.match(/<nav\b[^>]*aria-label="Main"[\s\S]*?<\/nav>/i);
+    assert.ok(sidebarMatch, 'Expected Main sidebar <nav> in index.html');
+    const sidebarHtml = sidebarMatch[0];
+
+    const groups = ['Shape', 'Plan', 'Build', 'Review and ship', 'Toolbox', 'Guides'];
+    let lastIndex = -1;
+    for (const label of groups) {
+      const idx = sidebarHtml.indexOf(label);
+      assert.ok(idx !== -1, `Expected sidebar group "${label}"`);
+      assert.ok(idx > lastIndex, `Expected sidebar group "${label}" to appear after previous group`);
+      lastIndex = idx;
     }
   });
 });

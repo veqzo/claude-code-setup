@@ -1,0 +1,25 @@
+---
+import '@astrojs/starlight/style/markdown.css';
+import SkillFactBox from './SkillFactBox.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const isSkillPage = entry.id.startsWith('skills/') && entry.data.group;
+---
+
+<div class="sl-markdown-content">
+  {
+    isSkillPage && (
+      <SkillFactBox
+        skillId={entry.id}
+        data={{
+          group: entry.data.group,
+          runner: entry.data.runner,
+          provider: entry.data.provider,
+          trigger: entry.data.trigger,
+          upstream: entry.data.upstream,
+        }}
+      />
+    )
+  }
+  <slot />
+</div>
