@@ -36,8 +36,4 @@ Do not run it inside a Paseo worker session. Workers build one ticket and skip r
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `review` so every branch gets separate Bugs, Standards, and Spec passes instead of one unfocused review. The three-round stop rule prevents infinite fix loops while catching regressions introduced by fixes.
+I use `review` so that every branch gets three separate passes: Bugs, Standards and Spec. One general review misses more. The review stops after three rounds, so fixes cannot start an endless loop, but each round still checks the fixes of the round before.

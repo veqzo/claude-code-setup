@@ -28,8 +28,4 @@ Run `/release` on `master` or `main` when you are ready to cut a new version tag
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I built `release` to standardize version bumps, changelog entries, and tags while keeping production pushes manual.
+I built `release` so that every version bump, changelog entry and tag follows the same steps. It prepares the release, but it does not push to production. I do that step myself.

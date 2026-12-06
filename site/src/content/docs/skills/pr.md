@@ -32,8 +32,4 @@ Use `pr` whenever you prepare a pull request description from a branch diff.
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `pr` so pull requests show the shape of a change and its merge risk at a glance instead of walls of prose.
+I use `pr` so that a pull request shows the shape of the change and its merge risk at a glance. A reviewer, or I a week later, should not have to read a wall of prose to see what changed and how hard it is to undo.

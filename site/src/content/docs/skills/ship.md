@@ -28,8 +28,4 @@ Run `/ship` when your feature branch is ready to push, or `/ship pr` when you al
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I built `ship` so one command runs the final checks and gives explicit approval for a single feature-branch push without weakening the general `git push` ask rule.
+I built `ship` for the last step of a task. One command runs the final checks and approves one push of the feature branch. My general rule stays as it is: the agent asks before every other `git push`.
