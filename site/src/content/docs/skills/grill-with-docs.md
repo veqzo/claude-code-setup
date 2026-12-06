@@ -28,8 +28,4 @@ Skip the docs step and run [grilling](/skills/grilling/) alone when you only wan
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-Later agents read `GLOSSARY.md` and `docs/adr/` before they plan or write code. Recording terms and decisions during the interview keeps every worker aligned on the same names and boundaries.
+My agents read `GLOSSARY.md` and `docs/adr/` before they plan or write code, and that includes the Claude workers and the agy workers. When the interview writes terms and decisions into these files, every worker uses the same names and the same boundaries, on any provider.

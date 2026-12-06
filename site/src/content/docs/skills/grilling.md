@@ -30,8 +30,4 @@ Use [grill-with-docs](/skills/grill-with-docs/) instead when you want the interv
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-Asking one round of frontier questions with recommended answers prevents the agent from guessing hidden requirements. It also keeps the user from answering questions that depend on earlier unsettled choices.
+I use `grilling` when a decision needs a clear answer but no record. The agent asks only the questions that it can ask now, with a recommended answer for each. So it does not guess what I want, and I do not answer a question that depends on a choice I have not made yet. When the result belongs in `GLOSSARY.md` or an ADR, I use [grill-with-docs](/skills/grill-with-docs/) instead.
