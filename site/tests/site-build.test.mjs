@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { listShippedSkills } from '../src/lib/skill-parity.mjs';
+import { loadThirdPartyCredits, loadUpstreamMap } from '../src/lib/upstream-skills.mjs';
 
 const testsDir = dirname(fileURLToPath(import.meta.url));
 const siteDir = resolve(testsDir, '..');
@@ -101,6 +102,61 @@ describe('Docs site build output', () => {
       for (const heading of ['What it does', 'When to use it', 'Where it fits', 'Why it is in my setup']) {
         assert.ok(html.includes(heading), `Expected "${heading}" section on ${skill}`);
       }
+    }
+  });
+
+  it('renders Source and patch section only on upstream skill pages', () => {
+    const shippedSkills = listShippedSkills(skillsDir);
+    const upstreamMap = loadUpstreamMap(skillsDir);
+    const ownSkills = new Set(['ship', 'release', 'worktree-setup', 'open-source']);
+
+    for (const skill of shippedSkills) {
+      const builtPath = join(distDir, 'skills', skill, 'index.html');
+      const html = readFileSync(builtPath, 'utf8');
+
+      if (ownSkills.has(skill)) {
+        assert.doesNotMatch(
+          html,
+          /Source and patch/,
+          `Expected no Source and patch section on own skill ${skill}`,
+        );
+      } else {
+        const info = upstreamMap.get(skill);
+        assert.ok(info, `Expected ${skill} in upstream map`);
+        assert.match(
+          html,
+          /<h2[^>]*>Source and patch<\/h2>/,
+          `Expected Source and patch heading on upstream skill ${skill}`,
+        );
+        assert.ok(html.includes(info.repo), `Expected repo ${info.repo} on ${skill}`);
+        assert.ok(
+          html.includes(info.commit.slice(0, 7)),
+          `Expected commit ${info.commit.slice(0, 7)} on ${skill}`,
+        );
+        assert.match(
+          html,
+          /Unpatched|Local patch:|Local changes/,
+          `Expected patch status on ${skill}`,
+        );
+      }
+    }
+  });
+
+  it('renders Credits block at the end of the home page listing every third-party source', () => {
+    const html = readFileSync(join(distDir, 'index.html'), 'utf8');
+    const mainMatch = html.match(/<main[\s\S]*?<\/main>/i);
+    assert.ok(mainMatch, 'Expected <main> element in index.html');
+    const mainHtml = mainMatch[0];
+
+    const guidesIdx = mainHtml.indexOf('Guides');
+    const creditsIdx = mainHtml.indexOf('Credits');
+    assert.ok(creditsIdx !== -1, 'Expected Credits section on home page');
+    assert.ok(creditsIdx > guidesIdx, 'Expected Credits section after existing content');
+
+    const credits = loadThirdPartyCredits(repoRoot);
+    assert.ok(credits.length >= 5, 'Expected at least 5 credited sources');
+    for (const credit of credits) {
+      assert.ok(mainHtml.includes(credit.url), `Expected link ${credit.url} in home page credits`);
     }
   });
 

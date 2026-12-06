@@ -1,0 +1,24 @@
+---
+import { fileURLToPath } from 'node:url';
+import { loadThirdPartyCredits } from '../lib/upstream-skills.mjs';
+
+const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
+const credits = loadThirdPartyCredits(repoRoot);
+---
+
+<section class="third-party-credits" aria-labelledby="credits">
+  <h2 id="credits">Credits</h2>
+  <p>Signalbox builds on and vendors work from these open-source projects:</p>
+  <ul>
+    {
+      credits.map((credit) => (
+        <li>
+          <a href={credit.url} target="_blank" rel="noreferrer">
+            {credit.label}
+          </a>
+          {credit.license && <> ({credit.license})</>}
+        </li>
+      ))
+    }
+  </ul>
+</section>
