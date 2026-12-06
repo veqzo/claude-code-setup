@@ -1,4 +1,5 @@
 <div align="center">
+  <h1>signalbox</h1>
   <p><strong>Multi-agent orchestration for Claude Code and the Antigravity CLI with Paseo.</strong><br>A GitHub Issues workflow built on Matt Pocock's skills, guard hooks in every agent, and one config for one provider or both.</p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/veqzo/signalbox?style=flat" alt="License" /></a>
