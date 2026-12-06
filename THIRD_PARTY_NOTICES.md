@@ -35,4 +35,4 @@ SOFTWARE.
 
 ## Skills and plugins
 
-No third-party skill or plugin files are included in this repository. Their licenses are listed in [`skills/README.md`](skills/README.md) for reference.
+`plugin/skills/` contains third-party skills. [`plugin/skills/THIRD_PARTY_NOTICES.md`](plugin/skills/THIRD_PARTY_NOTICES.md) lists their upstream sources, licenses and local changes.
