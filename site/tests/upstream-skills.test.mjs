@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { getSkillSourceSection, loadThirdPartyCredits, loadUpstreamMap } from '../src/lib/upstream-skills.mjs';
+import {
+  getSkillSourceSection,
+  loadThirdPartyCredits,
+  loadUpstreamMap,
+  parsePatchSummary,
+} from '../src/lib/upstream-skills.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const skillsDir = join(repoRoot, 'plugin', 'skills');
@@ -129,5 +134,48 @@ describe('upstream skills metadata', () => {
 
     const impeccable = credits.find((c) => c.repo === 'pbakaus/impeccable');
     assert.equal(impeccable.license, 'Apache-2.0');
+  });
+
+  it('parses changed files and added/removed line counts from a fixture patch', () => {
+    const fixturePatch = [
+      'diff --git a/SKILL.md b/SKILL.md',
+      'index 1111111..2222222 100644',
+      '--- a/SKILL.md',
+      '+++ b/SKILL.md',
+      '@@ -1,3 +1,4 @@',
+      ' line 1',
+      '-old line',
+      '+new line 1',
+      '+new line 2',
+      ' line 3',
+      'diff --git a/extra/notes.md b/extra/notes.md',
+      'new file mode 100644',
+      '--- /dev/null',
+      '+++ b/extra/notes.md',
+      '@@ -0,0 +1,2 @@',
+      '+first',
+      '+second',
+      '',
+    ].join('\n');
+
+    const files = parsePatchSummary(fixturePatch);
+    assert.deepEqual(files, [
+      { file: 'SKILL.md', added: 2, removed: 1 },
+      { file: 'extra/notes.md', added: 2, removed: 0 },
+    ]);
+  });
+
+  it('derives GitHub patch link and file diff counts for patched manifest skills', () => {
+    const map = loadUpstreamMap(skillsDir);
+    const implement = getSkillSourceSection(map, 'implement', true);
+
+    assert.equal(
+      implement.patchUrl,
+      'https://github.com/veqzo/signalbox/blob/main/plugin/skills/_patches/implement.patch',
+    );
+    assert.ok(Array.isArray(implement.patchFiles) && implement.patchFiles.length > 0);
+    const skillMd = implement.patchFiles.find((f) => f.file === 'SKILL.md');
+    assert.ok(skillMd, 'Expected SKILL.md in implement patchFiles');
+    assert.ok(skillMd.added > 0 || skillMd.removed > 0, 'Expected non-zero line counts');
   });
 });

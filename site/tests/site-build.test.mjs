@@ -277,4 +277,21 @@ describe('Docs site build output', () => {
 
     assert.ok(checkedImages > 0, 'Expected at least one local image in built guide pages');
   });
+
+  it('links patch files on GitHub and lists changed file counts on patched skill pages', () => {
+    const patchedSkills = [
+      'codebase-design',
+      'implement',
+      'implement-spec',
+      'review',
+      'setup-matt-pocock-skills',
+    ];
+
+    for (const skill of patchedSkills) {
+      const html = readFileSync(join(distDir, 'skills', skill, 'index.html'), 'utf8');
+      const expectedHref = `https://github.com/veqzo/signalbox/blob/main/plugin/skills/_patches/${skill}.patch`;
+      assert.ok(html.includes(expectedHref), `Expected ${skill} page to link ${expectedHref}`);
+      assert.match(html, /\+\d+\/-\d+/, `Expected ${skill} page to show +added/-removed counts`);
+    }
+  });
 });
