@@ -1,0 +1,10 @@
+{
+  "worktree": {
+    "setup": "npm ci --prefix site"
+  },
+  "scripts": {
+    "check": {
+      "command": "npm --prefix site run check"
+    }
+  }
+}
