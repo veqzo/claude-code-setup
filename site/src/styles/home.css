@@ -1,5 +1,9 @@
 /* Home page: hero, track artwork, section rails, jump bar, workflow timeline, home footer. */
 
+.sb-home-shell {
+  overflow-x: clip;
+}
+
 .sb-home-shell main {
   max-width: calc(var(--wrap-home) + var(--space-12));
   margin: 0 auto;
@@ -9,7 +13,6 @@
 .hero {
   position: relative;
   padding: var(--space-30) 0 var(--space-18);
-  overflow-x: clip;
 }
 
 .word {
@@ -320,6 +323,16 @@ a.tl:hover .go {
   padding: var(--space-3) var(--pad-tl-x);
   border-top: var(--border-w) solid var(--line);
   scroll-margin-top: var(--scroll-top-phase);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art .moving {
+    display: none;
+  }
+
+  .art .still {
+    display: inline;
+  }
 }
 
 /* Home footer */

@@ -151,19 +151,32 @@ const serializedItems = JSON.stringify(searchItems).replace(/</g, '\\u003c');
         });
       };
 
+      const scoreItem = (item: SearchItem, query: string) => {
+        if (!query) return 0;
+        const name = item.name.toLowerCase();
+        const group = item.group.toLowerCase();
+        const num = (item.leverNumber ?? '').toLowerCase();
+        const summary = item.summary.toLowerCase();
+        if (name === query || num === query) return 1;
+        if (name.startsWith(query)) return 2;
+        if (name.includes(query)) return 3;
+        if (group.includes(query)) return 4;
+        if (summary.includes(query)) return 5;
+        return 0;
+      };
+
       const runFilter = async () => {
         const seq = ++querySequence;
         const query = input.value.trim().toLowerCase();
-        const catalogHits = items
-          .filter(
-            (item) =>
-              !query ||
-              item.name.toLowerCase().includes(query) ||
-              item.group.toLowerCase().includes(query) ||
-              (item.leverNumber ?? '').includes(query) ||
-              item.summary.toLowerCase().includes(query),
-          )
-          .slice(0, 9);
+        const catalogHits = (
+          query
+            ? items
+                .map((item, idx) => ({ item, idx, score: scoreItem(item, query) }))
+                .filter((entry) => entry.score > 0)
+                .sort((a, b) => a.score - b.score || a.idx - b.idx)
+                .map((entry) => entry.item)
+            : items
+        ).slice(0, 9);
 
         shown = catalogHits;
         selectedIndex = 0;

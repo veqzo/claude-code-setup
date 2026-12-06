@@ -236,7 +236,6 @@
 
 .sb-doc-body.sl-markdown-content .expressive-code {
   max-width: 100%;
-  overflow-x: auto;
 }
 
 .sb-doc-body.sl-markdown-content .expressive-code .frame {

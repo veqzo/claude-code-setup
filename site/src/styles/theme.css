@@ -499,6 +499,7 @@ a.status:hover {
   height: 100vh;
   max-height: none;
   width: min(var(--drawer-w), 86vw);
+  overflow-y: auto;
   background: var(--ground);
   color: var(--text);
   border: 0;
@@ -610,13 +611,5 @@ a.status:hover {
   *::after {
     animation: none !important;
     transition: none !important;
-  }
-
-  .art .moving {
-    display: none;
-  }
-
-  .art .still {
-    display: inline;
   }
 }
