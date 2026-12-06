@@ -21,8 +21,4 @@ Run `/handoff` when a context window is nearly full or a usage limit is near in 
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I keep `handoff` for mid-task switches when I move between machines or hit a session limit before a ticket is finished.
+I use `handoff` when I must stop in the middle of a task: I move to another machine, or I reach a session limit before the ticket is done. A fresh agent then continues from a short document, not from the full chat.

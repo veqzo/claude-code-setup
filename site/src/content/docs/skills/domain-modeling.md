@@ -25,8 +25,4 @@ Use `domain-modeling` when naming domain concepts, writing or updating `GLOSSARY
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `domain-modeling` to keep `GLOSSARY.md` free of implementation details and ensure every agent uses the same domain words.
+I use `domain-modeling` to keep `GLOSSARY.md` free of implementation details. So every agent uses the same domain words, and the words describe the domain, not the code.

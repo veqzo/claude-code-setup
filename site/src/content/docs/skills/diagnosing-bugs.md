@@ -23,8 +23,4 @@ Use `diagnosing-bugs` when something is broken, throwing errors, flaking, or run
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `diagnosing-bugs` so agents build a fast, repeatable reproduction before proposing fixes instead of editing code on guesswork.
+I use `diagnosing-bugs` so that agents build a fast, repeatable reproduction before they propose a fix. Without it, they change code based on a guess.
