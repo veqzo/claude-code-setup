@@ -3,6 +3,7 @@ import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import { docsLoader } from '@astrojs/starlight/loaders';
+import { siteRelativePath } from '../lib/site-path.mjs';
 import { assertSkillParity } from '../lib/skill-parity.mjs';
 import { validateSkillEntry } from '../lib/skill-schema.mjs';
 import { parseGuideMarkdown } from './guide-parser.mjs';
@@ -57,7 +58,7 @@ export function signalboxDocsLoader({ docsDir, skillsDir, skillPagesDir }) {
           data,
           body,
           rendered: { html: code, metadata },
-          filePath,
+          filePath: siteRelativePath(filePath, context.config.root),
         });
       }
     },
