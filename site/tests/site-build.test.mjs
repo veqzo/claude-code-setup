@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { listShippedSkills } from '../src/lib/skill-parity.mjs';
+import { buildSkillSidebar } from '../src/lib/skill-sidebar.mjs';
 import { loadThirdPartyCredits, loadUpstreamMap } from '../src/lib/upstream-skills.mjs';
 
 const testsDir = dirname(fileURLToPath(import.meta.url));
@@ -11,6 +12,7 @@ const siteDir = resolve(testsDir, '..');
 const repoRoot = resolve(siteDir, '..');
 const distDir = join(siteDir, 'dist');
 const skillsDir = join(repoRoot, 'plugin', 'skills');
+const skillPagesDir = join(siteDir, 'src', 'content', 'docs', 'skills');
 
 describe('Docs site build output', () => {
   it('builds static home page with draft tagline and install steps before other content', () => {
@@ -174,5 +176,47 @@ describe('Docs site build output', () => {
       assert.ok(idx > lastIndex, `Expected sidebar group "${label}" to appear after previous group`);
       lastIndex = idx;
     }
+  });
+
+  it('renders workflow diagram after install with ordered phase links to each group first page and a text alternative', () => {
+    const html = readFileSync(join(distDir, 'index.html'), 'utf8');
+    const mainMatch = html.match(/<main[\s\S]*?<\/main>/i);
+    assert.ok(mainMatch, 'Expected <main> element in index.html');
+    const mainHtml = mainMatch[0];
+
+    const diagramMatch = mainHtml.match(
+      /<section\b[^>]*class="[^"]*workflow-diagram[^"]*"[^>]*>[\s\S]*?<\/section>/i,
+    );
+    assert.ok(diagramMatch, 'Expected workflow-diagram section on home page');
+    const diagramHtml = diagramMatch[0];
+
+    assert.match(
+      diagramHtml,
+      /\baria-label="[^"]+"/i,
+      'Expected workflow diagram to have a text alternative via aria-label',
+    );
+
+    const installEndIdx = mainHtml.indexOf('See the full');
+    const diagramIdx = mainHtml.indexOf(diagramHtml);
+    const guidesIdx = mainHtml.indexOf('Guides');
+    assert.ok(installEndIdx !== -1, 'Expected install section on home page');
+    assert.ok(diagramIdx > installEndIdx, 'Expected workflow diagram after install steps');
+    assert.ok(diagramIdx < guidesIdx, 'Expected workflow diagram before Guides');
+
+    const olMatch = diagramHtml.match(/<ol\b[^>]*>[\s\S]*?<\/ol>/i);
+    assert.ok(olMatch, 'Expected semantic <ol> inside workflow diagram');
+
+    const sidebar = buildSkillSidebar(skillPagesDir);
+    const phaseLabels = ['Shape', 'Plan', 'Build', 'Review and ship'];
+    const links = [...olMatch[0].matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
+    assert.equal(links.length, 4, 'Expected 4 phase links in workflow diagram');
+
+    phaseLabels.forEach((label, index) => {
+      const group = sidebar.find((entry) => entry.label === label);
+      assert.ok(group && group.items.length > 0, `Expected sidebar group "${label}" to have at least one page`);
+      const expectedHref = `/${group.items[0].slug}/`;
+      assert.equal(links[index][1], expectedHref, `Expected ${label} phase to link to ${expectedHref}`);
+      assert.equal(links[index][2].trim(), label, `Expected phase ${index + 1} label to be "${label}"`);
+    });
   });
 });
