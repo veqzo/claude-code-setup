@@ -1,7 +1,8 @@
 <div align="center">
   <h1>signalbox</h1>
-  <!-- Draft tagline, not approved yet. Keep it the same as the Docs site home page. -->
+  <!-- Keep the tagline the same as site/src/lib/tagline.mjs. site/tests/tagline.test.mjs checks it. -->
   <p><strong>Run Claude Code and agy as one team.</strong><br>Specs and tickets in GitHub Issues, parallel workers in Paseo, guards in every agent.</p>
+  <p><sub>Draft tagline · not approved yet</sub></p>
   <p>
     <a href="https://docs.veqzo.dev"><strong>Docs site: docs.veqzo.dev</strong></a>
   </p>

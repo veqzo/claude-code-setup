@@ -11,7 +11,7 @@ Paste this prompt into **Claude Code** or the **Antigravity CLI (agy)**:
 Read https://raw.githubusercontent.com/veqzo/signalbox/main/INSTALL.md and follow it to set up my machine.
 ```
 
-The wizard looks around first, asks a few rounds of questions with detected defaults, shows a plan, backs up your existing config, and writes only after you approve. It asks which agents and hosts you use, which issue tracker (GitHub, GitLab or local Markdown), your stack, and whether you want machine sync. It writes `.signalbox.json`, so a later run of the same prompt offers an update instead of a new install.
+The wizard looks around first. Then it asks a few rounds of questions with detected defaults: your agents and hosts, your issue tracker (GitHub, GitLab or local Markdown), your stack, and whether you want machine sync. It shows a plan, backs up your existing config, and writes only after you approve. It also writes `.signalbox.json`, so a later run of the same prompt offers an update instead of a new install.
 
 ## Supported setups
 
