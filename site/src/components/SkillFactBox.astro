@@ -1,0 +1,104 @@
+---
+import { fileURLToPath } from 'node:url';
+import { loadUpstreamMap } from '../lib/upstream-skills.mjs';
+
+interface Props {
+  skillId: string;
+  data: {
+    group: string;
+    runner: string;
+    provider: string;
+    trigger: string;
+    upstream: boolean;
+  };
+}
+
+const { skillId, data } = Astro.props;
+const skillName = skillId.replace(/^skills\//, '');
+const skillsDir = fileURLToPath(new URL('../../../plugin/skills', import.meta.url));
+const upstreamInfo = data.upstream ? loadUpstreamMap(skillsDir).get(skillName) : null;
+---
+
+<aside class="skill-fact-box" aria-label="Skill facts">
+  <dl class="skill-fact-list">
+    <div class="skill-fact-item">
+      <dt>Group</dt>
+      <dd>{data.group}</dd>
+    </div>
+    <div class="skill-fact-item">
+      <dt>Runner</dt>
+      <dd>{data.runner}</dd>
+    </div>
+    <div class="skill-fact-item">
+      <dt>Provider</dt>
+      <dd>{data.provider}</dd>
+    </div>
+    <div class="skill-fact-item">
+      <dt>Trigger</dt>
+      <dd>{data.trigger}</dd>
+    </div>
+    <div class="skill-fact-item">
+      <dt>Upstream skill</dt>
+      <dd>
+        {
+          data.upstream ? (
+            upstreamInfo ? (
+              <span>
+                Yes —{' '}
+                <a href={`https://github.com/${upstreamInfo.repo}`} target="_blank" rel="noreferrer">
+                  {upstreamInfo.repo}
+                </a>
+                {upstreamInfo.commit && <code>{upstreamInfo.commit.slice(0, 7)}</code>}
+                {upstreamInfo.patched ? ' (patched)' : ' (unpatched)'}
+              </span>
+            ) : (
+              'Yes'
+            )
+          ) : (
+            'No (signalbox)'
+          )
+        }
+      </dd>
+    </div>
+  </dl>
+</aside>
+
+<style>
+  .skill-fact-box {
+    margin-block: 1rem 1.5rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    background-color: var(--sl-color-gray-6);
+  }
+
+  .skill-fact-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.75rem 1.25rem;
+    margin: 0;
+  }
+
+  .skill-fact-item {
+    margin: 0;
+  }
+
+  .skill-fact-item dt {
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-gray-2);
+    margin: 0 0 0.15rem;
+  }
+
+  .skill-fact-item dd {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-text);
+  }
+
+  .skill-fact-item code {
+    margin-inline-start: 0.25rem;
+  }
+</style>
