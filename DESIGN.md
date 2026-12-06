@@ -73,8 +73,11 @@ spacing:
   4: "16px"
   5: "20px"
   6: "24px"
+  7: "28px"
   8: "32px"
+  10: "40px"
   12: "48px"
+  14: "56px"
   16: "64px"
   18: "72px"
   24: "96px"
@@ -111,16 +114,16 @@ components:
 
 # Design System: signalbox Docs site
 
-Status: draft from the prototype that the owner approved on 2026-12-06 (ticket #18). Ticket #19 builds the site and then refreshes this file from the built site. The prototype is in `.impeccable/mocks/prototype-v2/`.
+Status: built and verified on the Docs site (ticket #19), implementing the direction approved on 2026-12-06 (ticket #18).
 
 ## Overview
 
 The Docs site uses the design system of the owner's portfolio, veqzo.dev. The two sites must read as one brand. The site is a Read surface: structure comes first, then a calm reading experience.
 
-- Dark mode only. Set `color-scheme: dark`. There is no light theme and no theme toggle.
+- Dark mode only. Set `color-scheme: dark` and `data-theme="dark"`. There is no light theme and no theme toggle.
 - Keep the Starlight structure (header, search, sidebar, page frame, previous and next links) and restyle it with these tokens. Do not ship stock Starlight colours or components.
 - Near-black ground, raised panels with hairline lines, grey text steps, and one green accent.
-- Every value in the CSS is a custom property from this file. No raw hex or px values in components.
+- Every value in the CSS is a custom property in `site/src/styles/tokens.css`, consumed across `site/src/styles/theme.css`, `site/src/styles/home.css`, and `site/src/styles/docs.css`. No raw hex or px values in components.
 
 ## Colors
 
@@ -134,7 +137,7 @@ The Docs site uses the design system of the owner's portfolio, veqzo.dev. The tw
 - **raised** `#0f1011`: panels, the facts box, the search dialog, previous and next links.
 - **hover** `#151617`: hover and current-item fill, inline code background.
 - **line** `#ffffff14`: hairlines between rows. **line-strong** `#ffffff26`: borders of buttons, inputs, tags, and timeline spines.
-- **text** `#f7f8f8`: titles and strong text. **text-2** `#b4b8bf`: body text and leads. **text-3** `#8a8f98`: labels, descriptions, mono metadata. **text-4** `#50545a`: icons, chevrons, and rules only. Never use it for text: it has a 2.5:1 contrast ratio on ground. Lever numbers, counts, and breadcrumbs use text-3. (The prototype used text-4 for them; the detector flagged it, and #19 must use text-3.)
+- **text** `#f7f8f8`: titles and strong text. **text-2** `#b4b8bf`: body text and leads. **text-3** `#8a8f98`: labels, descriptions, lever numbers, counts, trigger metadata, search hints, breadcrumbs, and mono metadata. **text-4** `#50545a`: icons, chevrons, non-green dots, and underline rules only. Never use it for text (2.5:1 contrast ratio on ground).
 - **backdrop** `#00000099`: the layer behind the search dialog and the drawer.
 - **diff-remove** `#e88a8a`: only the removed-line count in a patch. The added-line count uses **signal**.
 
@@ -147,7 +150,7 @@ The Docs site uses the design system of the owner's portfolio, veqzo.dev. The tw
 ## Typography
 
 - **Geist Variable** for all text. **Geist Mono Variable** only for numbers, dates, counts, commands, file paths, keyboard keys, and tags.
-- Self-host both fonts in `site/`. Do not load fonts from a third-party host.
+- Self-host both fonts in `site/` via `@fontsource-variable/geist` and `@fontsource-variable/geist-mono`. Do not load fonts from a third-party host.
 
 ### Hierarchy
 
@@ -179,7 +182,7 @@ The Docs site uses the design system of the owner's portfolio, veqzo.dev. The tw
 ### Home page rules
 
 1. **Hero, first viewport.** Left: the wordmark, the role line, a pitch of two sentences (max 52ch, text-3), then a white Install button and an outlined "Read the workflow" button. Right: a hairline track drawing (line-strong strokes) in which green dots move along the worker tracks, with mono labels such as `#12 claude`. The drawing is decoration; it is hidden for screen readers.
-2. **Install panel.** One panel, header "Install" with a mono count. One row per install path: icon box, bold name, the command in mono, a Copy button. Copy changes to "Copied" for 1.6 s.
+2. **Install panel.** One panel, header "Install" with a mono count (`2 ways`). One row per install path: icon box, bold name, the command in mono, a Copy button, and a footer link to `/install/`. Copy changes to "Copied" for 1.6 s.
 3. **Workflow section.** A section rail on the left (ringed circle icon, title, one-line description; sticky). On the right, one panel with a sticky jump bar (Shape, Plan, Build, Review and ship, Toolbox), mono phase labels, and timeline rows: mono number and trigger in the left column, a spine with a dot, the skill name with its runner in grey, a one-line description, and an arrow that slides in on hover. A row has a green dot only when the skill runs in a Paseo worker.
 4. **Guides section.** The same rail and panel, with one row per guide.
 5. **Footer.** A hairline on top, credits to the upstream authors, and the "not affiliated" line.
@@ -188,7 +191,7 @@ The Docs site uses the design system of the owner's portfolio, veqzo.dev. The tw
 ### Phone rules
 
 - Under 64 rem: the docs frame becomes one column. The sidebar moves into the drawer. The facts box comes after the page head. "On this page" is hidden.
-- Under 48 rem: the header shows the brand, the GitHub icon, and a menu button. The menu opens a drawer from the left (max 320 px) with search, the sidebar filter, and the full sidebar. The hero drawing is hidden. Rows and timeline rows stack into two columns. The rail is not sticky.
+- Under 48 rem: the header shows the brand, the GitHub icon, and a menu button. The menu opens a drawer from the left (max 320 px) with search, an `Install` link, the sidebar filter, and the full sidebar. The hero drawing is hidden. Rows and timeline rows stack into two columns. The rail is not sticky.
 - Touch targets are at least 32 px high.
 
 ## Elevation & Depth
@@ -221,7 +224,7 @@ The Docs site uses the design system of the owner's portfolio, veqzo.dev. The tw
 
 ### Inputs / Fields
 
-- **Search:** a header button with an icon, "Search docs", and a `Ctrl K` key. `Ctrl K`, `Cmd K` and `/` open a dialog. The dialog filters pages as the visitor types, shows the lever number and the group, and supports the arrow keys and Enter. Empty state: "No page matches. Try a skill name such as `tdd`."
+- **Search:** a header button with an icon, "Search docs", and a `Ctrl K` key (`⌘ K` on Apple platforms). `Ctrl K`, `Cmd K` and `/` open a dialog. The dialog ranks pages from the site catalog as the visitor types (supplemented by Pagefind body search in production), shows the lever number and the group, and supports the arrow keys and Enter. Empty state: "No page matches. Try a skill name such as `tdd`."
 - **Sidebar filter:** a 32 px input at the top of the sidebar. It hides links and groups that do not match.
 - Hide the browser's native clear button in search inputs.
 
@@ -236,7 +239,7 @@ The Docs site uses the design system of the owner's portfolio, veqzo.dev. The tw
 - A sticky panel in the right column (static on phones, after the page head).
 - Header: "Facts" on the left, the group and lever number in mono on the right.
 - Key/value rows, key in text-3 (96 px column), value in text with weight 500: **Runner**, **Provider**, **Trigger**, **Command** (inline code), **Source** (upstream and patched, or own skill). Runner shows a green dot only for a Paseo worker.
-- Under the rows: "On this page", a list of the page sections with a 1 px line on the left and a green marker that slides to the section in view.
+- Under the rows: "On this page", a list of the page sections with a 1 px line on the left and a green marker that slides to the section in view. Guide and Install pages render this sticky "On this page" panel alone in the right column (hidden under 64 rem).
 - All values come from the repo data. Nobody types them by hand.
 
 ### Source and patch timeline
