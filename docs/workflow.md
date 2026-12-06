@@ -12,6 +12,8 @@ Every piece of work lives in GitHub Issues. That is the main idea of this setup.
 
 A session can end, a provider can reach its cap, or I can switch from the PC to the phone. The next agent reads the ticket and the branch, and continues.
 
+The main session is the signal box. It talks to you, writes the spec and the tickets, and sets the signals: a ticket with an open blocker stays red, and a ticket without one turns green. Paseo workers each build one green ticket in their own git worktree, comment their progress on the ticket, and start no other agents. The [agent-policy](../setup/paseo/plugins/agent-policy/README.md) Paseo plugin enforces that, applies usage caps, and, with both providers, moves new agents to the other provider at a cap. The tracks join at review, and a push, a PR change and a merge each need your approval. The same guard hooks run in Claude Code, agy and Codex.
+
 ## Overview
 
 ```mermaid

@@ -231,6 +231,25 @@ All except this plugin come from `anthropics/claude-plugins-official`. Other MCP
 | [`build-config.js`](../setup/scripts/paseo/build-config.js) | Merges the JSONC sources, validates them against the pinned schema, keeps local secrets of the old file, writes `~/.paseo/config.json` |
 | [`apply.sh`](../setup/docker/paseo-vps/apply.sh) | The same for the VPS container. Runs on the VPS host and asks before it restarts the container. |
 
+## Environment variables
+
+The plugin needs no configuration. The optional scripts in `setup/` read these environment variables:
+
+| Name | Required | Default | Description |
+| --- | --- | --- | --- |
+| `AGENT_SOURCE_DIR` | No | `~/.claude` | Folder with the rules, skills and guards. agy-only setups use `~/signalbox`. |
+| `AGENT_GUARD_CONFIG` | No | `agent-guard.json` next to the hook | Policy file path for `agent-guard.js`. Set to `agent-guard.no-paseo.json` when you do not use Paseo. |
+| `CLAUDE_CONFIG_REPO` | For sync | — | `owner/name` of your private config repo. `sync.sh` needs it for the first clone on a new machine. |
+| `CLAUDE_CONFIG_BRANCH` | No | `master` | The only branch on which the sync hooks pull and push |
+| `CLAUDE_CONFIG_PULL_ONLY` | No | — | `true` makes the machine pull only and never push (the VPS host uses this) |
+| `CLAUDE_CONFIG_TOKEN` | No | — | Read-only token for the config repo in Claude Code cloud sessions |
+| `AGENT_FORMAT_TRUSTED_ROOTS` | No | — | Folders where `format-on-edit.js` may run a local `prettier` for agents other than Claude |
+| `PASEO_CONFIG_HOST` | No | — | Default `--host` for `build-config.js` (`windows-pc`, `macbook`, `vps`) |
+| `PASEO_CONFIG_PRESET` | No | `both` | Default `--preset` for `build-config.js`, `apply.js` and VPS `apply.sh` (`both`, `claude-only`, `agy-only`) |
+| `PASEO_HEALTH_URL` | No | `http://127.0.0.1:6767/api/health` | Health endpoint that `apply.js` checks before it writes the Paseo config |
+
+The Paseo preset selects the profiles, the fallback and the CLIs in the VPS image. See [paseo.md](paseo.md#presets). The VPS host has its own variables (GitHub tokens, ntfy, limits). See [`.env.example`](../setup/docker/paseo-vps/.env.example).
+
 ## Sync across machines
 
 On my machines `~/.claude` is a private git repo (branch `master`). This public repo is built from it by a weekly export. Its `.gitignore` is a **whitelist**: everything is ignored (`*`), and only config is added back. The same file is [`setup/claude-dir.gitignore`](../setup/claude-dir.gitignore).
