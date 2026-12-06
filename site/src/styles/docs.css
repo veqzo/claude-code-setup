@@ -176,7 +176,7 @@
 
 .sb-doc-body.sl-markdown-content a:hover:not(:where(.not-content *)):not(.sl-anchor-link) {
   color: var(--text);
-  text-decoration-color: var(--signal);
+  text-decoration-color: var(--text);
 }
 
 .sb-doc-body.sl-markdown-content .sl-anchor-link {
@@ -366,7 +366,7 @@
 }
 
 .src h3 a:hover {
-  text-decoration-color: var(--signal);
+  text-decoration-color: var(--text);
 }
 
 .src p {
@@ -457,7 +457,8 @@
 }
 
 .sb-filter:focus-within {
-  border-color: var(--text-3);
+  outline: var(--focus-ring-w) solid var(--signal);
+  outline-offset: var(--focus-offset);
 }
 
 .sb-filter input::-webkit-search-cancel-button {

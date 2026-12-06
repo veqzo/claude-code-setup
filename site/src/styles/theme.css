@@ -247,7 +247,8 @@ svg.i {
   font-size: var(--text-ui);
 }
 
-.row:first-of-type {
+.row:first-child,
+.panel-h + .row {
   border-top: 0;
 }
 
@@ -318,7 +319,7 @@ a.row:hover {
 
 .panel-foot a:hover {
   color: var(--text);
-  text-decoration-color: var(--signal);
+  text-decoration-color: var(--text);
 }
 
 .status {
@@ -421,6 +422,12 @@ a.status:hover {
   padding: var(--pad-panel-y) var(--space-4);
   border-bottom: var(--border-w) solid var(--line);
   color: var(--text-3);
+}
+
+.sb-cmd-in:focus-within {
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  outline: var(--focus-ring-w) solid var(--signal);
+  outline-offset: calc(-1 * var(--focus-ring-w));
 }
 
 .sb-cmd-in input {

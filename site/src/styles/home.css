@@ -361,7 +361,7 @@ a.tl:hover .go {
 
 .sb-home-footer a:hover {
   color: var(--text);
-  text-decoration-color: var(--signal);
+  text-decoration-color: var(--text);
 }
 
 @media (max-width: 48rem) {
