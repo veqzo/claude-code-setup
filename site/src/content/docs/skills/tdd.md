@@ -31,8 +31,4 @@ Paseo workers started by [implement-spec](/skills/implement-spec/) also invoke `
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `tdd` so agents test behavior at public seams instead of coupling tests to private helpers or mocking everything away. Confirming seams up front keeps test effort focused on critical paths.
+I use `tdd` so that agents test behavior at public seams. Without it, they couple tests to private helpers or mock everything away. I confirm the seams before the first test, so the test effort goes to the paths that matter.

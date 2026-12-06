@@ -33,8 +33,4 @@ Do not pass `implement` in a Paseo worker brief from `/implement-spec`. `impleme
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I keep `implement` for single tickets and `ready-for-human` slices that need my judgment during the work. Progress comments on the ticket and small commits on the branch ensure another session can pick up the work if context fills up or a provider hits its limit.
+I use `implement` for a single ticket, and for `ready-for-human` tickets that need my judgment during the work. Each step ends with a small commit on the branch and a progress comment on the ticket. So another session can continue the work when the context is full or a provider hits its limit.

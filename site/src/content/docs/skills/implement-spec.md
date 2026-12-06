@@ -33,8 +33,4 @@ Do not run it inside a worker session. Workers build one ticket and never start 
 
 ## Why it is in my setup
 
-:::caution[Draft]
-This text is a draft for the owner to review.
-:::
-
-I use `implement-spec` so multi-ticket features run in parallel across Paseo worktrees without manual branch juggling. Keeping the state in GitHub Issues and the integration branch lets me switch between the main session and Paseo workers when a provider hits a usage cap.
+I use `implement-spec` when a feature has several tickets. The workers build them in parallel, each in its own Paseo worktree, and I do not have to manage the branches myself. The state lives in GitHub Issues and on the integration branch, so I can move the work between the main session and the Paseo workers when a provider hits its usage cap.
