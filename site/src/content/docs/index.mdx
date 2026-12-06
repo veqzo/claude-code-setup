@@ -1,0 +1,34 @@
+---
+title: signalbox
+description: "Draft tagline: signalbox: run Claude Code and agy as one team. Specs and tickets in GitHub Issues, parallel workers in Paseo, guards in every agent."
+---
+
+:::note[Draft tagline]
+signalbox: run Claude Code and agy as one team. Specs and tickets in GitHub Issues, parallel workers in Paseo, guards in every agent.
+:::
+
+## Install
+
+Paste this prompt into **Claude Code** or the **Antigravity CLI (agy)**:
+
+```text
+Read https://raw.githubusercontent.com/veqzo/signalbox/main/INSTALL.md and follow it to set up my machine.
+```
+
+The wizard detects your agents, asks about Paseo, your tracker and your stack, shows a plan, and changes nothing before you approve.
+
+To install only the Claude Code plugin:
+
+```sh
+claude plugin marketplace add veqzo/signalbox
+claude plugin install signalbox@veqzo
+```
+
+See the full [Install guide](/install/) for details and prerequisites.
+
+## Guides
+
+- [The GitHub Issues workflow](/guides/workflow/) — how a feature goes from an idea to a merged PR.
+- [Paseo with Claude Code and the Antigravity CLI](/guides/paseo/) — hosts, presets, and parallel workers.
+- [bash-guard.js](/guides/bash-guard/) — dangerous command and secret commit guard.
+- [Reference](/guides/reference/) — rules, agents, commands, skills, hooks, and settings.
