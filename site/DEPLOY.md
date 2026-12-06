@@ -17,6 +17,7 @@ The docs site builds as a static Astro/Starlight bundle served by unprivileged n
 
 1. In your DNS provider (e.g. Cloudflare), create a `CNAME` (or `A`) record for `docs.veqzo.dev` pointing to your Dokploy host.
 2. If proxied through Cloudflare, set SSL/TLS mode to **Full (strict)** so Traefik's TLS certificate is verified end-to-end.
+3. Configure HSTS (`Strict-Transport-Security`) at Traefik or Cloudflare rather than in nginx, since TLS terminates at Traefik.
 
 ## Local verification
 
